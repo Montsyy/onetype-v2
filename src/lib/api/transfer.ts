@@ -52,9 +52,53 @@ export interface ReceivedFile {
   size: number;
 }
 
+export type DiffKind = "same" | "added" | "removed";
+
+export interface DiffPart {
+  text: string;
+  mark: boolean;
+}
+
+export interface DiffLine {
+  kind: DiffKind;
+  old: number | null;
+  new: number | null;
+  parts: DiffPart[];
+}
+
+export interface DiffChanges {
+  added: number;
+  removed: number;
+  hunks: { lines: DiffLine[] }[];
+  truncated: boolean;
+}
+
+export interface FileConflict {
+  id: number;
+  name: string;
+  folder: string;
+  path: string;
+  original: string;
+  existingSize: number;
+  existingModified: number;
+  incomingSize: number;
+  changes: DiffChanges;
+}
+
+export type Resolution = "replace" | "keepBoth" | "skip";
+
+export interface ResolvedConflict {
+  id: number;
+  action: Resolution;
+  file: ReceivedFile | null;
+  error: string | null;
+}
+
 export interface ReceiveResult {
   sender: string;
   files: ReceivedFile[];
+  identical: ReceivedFile[];
+  conflicts: FileConflict[];
 }
 
 export interface ConnectTarget {
@@ -98,6 +142,14 @@ export function receiveFiles(target: ConnectTarget, folder: string): Promise<Rec
 
 export function cancelReceive(): Promise<void> {
   return invoke("transfer_cancel_receive");
+}
+
+export function resolveConflicts(choices: { id: number; action: Resolution }[]): Promise<ResolvedConflict[]> {
+  return invoke<ResolvedConflict[]>("transfer_resolve", { choices });
+}
+
+export function discardConflicts(): Promise<void> {
+  return invoke("transfer_discard_pending");
 }
 
 export function onSendEvent(handler: (event: SendEvent) => void): Promise<UnlistenFn> {
