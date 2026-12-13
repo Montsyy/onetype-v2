@@ -1,16 +1,54 @@
-# OneType
+<p align="center">
+  <img src="app-icon.png" alt="OneType logo" width="120" height="120">
+</p>
+
+<h1 align="center">OneType</h1>
+
+<p align="center">
+  Offline Markdown and plain text notes for <b>Windows</b> and <b>Android</b>.<br>
+  No account, no internet, just your own files.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Montsyy/onetype-v2/releases/latest"><b>Download</b></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#features">Features</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#keyboard-shortcuts">Shortcuts</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#faq-and-troubleshooting">FAQ</a>
+</p>
 
 OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on **Windows** and **Android**. Everything runs **offline**: no account, no internet, and your notes are stored as regular files in a folder you choose. Notes can be sent between devices over the same Wi-Fi network or hotspot.
 
 ![OneType main window on Windows](docs/screenshots/02-editor.png)
 
+## Features
+
+- **Markdown and plain text editor** with syntax highlighting, a formatting toolbar, live preview, and a side by side view on wide screens.
+- **Automatic saving** every time you pause typing, plus undo and redo for each note.
+- **Clickable checklists** in Preview: tick an item and the note updates right away.
+- **Outline** of every heading in a note, so you can jump around long notes in one click.
+- **Folders** for organizing notes. Drag a note or folder onto another folder to move it, or long-press it on Android.
+- **Find and replace** with match case, whole word, and regular expressions.
+- **Print, save as PDF, or export to HTML** from the note actions menu.
+- **Open with OneType:** double-click a `.md` file in File Explorer on Windows, or use **Open with** and **Share** on Android.
+- **Send notes between devices** over Wi-Fi or a hotspot with a 6-digit code or a QR code.
+- **Auto-import** of `.md` files from the Download folder on Android.
+- **Light and dark themes**, adjustable font size, line numbers, and optional animations.
+- **English and Indonesian**, switchable at any time without restarting.
+
 ## Contents
 
+- [Features](#features)
 - [Download and install](#download-and-install)
 - [Getting started: choose a storage folder](#getting-started-choose-a-storage-folder)
 - [Managing notes and folders](#managing-notes-and-folders)
 - [Writing and formatting](#writing-and-formatting)
+- [Outline](#outline)
 - [Find and replace](#find-and-replace)
+- [Print, PDF, and HTML export](#print-pdf-and-html-export)
+- [Opening files with OneType](#opening-files-with-onetype)
 - [Sending notes to another device](#sending-notes-to-another-device)
 - [Receiving notes](#receiving-notes)
 - [Auto-import from the Download folder (Android)](#auto-import-from-the-download-folder-android)
@@ -34,6 +72,7 @@ Download the latest version from the [Releases](https://github.com/Montsyy/onety
 1. Run the `setup.exe` file and follow the installation steps. The portable version runs directly.
 2. If a SmartScreen warning appears, choose **More info**, then **Run anyway**.
 3. To update, run the installer of the new version. Your notes and settings are kept.
+4. The installer also registers OneType for `.md` files, so you can [open them straight from File Explorer](#opening-files-with-onetype). The portable version does not change any file associations.
 
 **Android**
 1. Download the `.apk` file on your phone, then open it.
@@ -75,6 +114,18 @@ The file list shows the contents of your storage folder as a folder tree. Click 
 
 ![Choosing the location of a new file](docs/screenshots/15-new-file.png)
 
+### Moving notes by dragging
+
+You can move a file or folder without opening the **⋯** menu:
+
+- **Windows:** drag a file or folder and drop it on the folder you want. The target folder is highlighted while you hover over it.
+- **Android:** press and hold a file or folder until the phone vibrates, then drag it without lifting your finger.
+- To move an item out of all folders, drop it on the **Drop here to move out of all folders** area that appears at the top of the list while dragging.
+- Hold the item over a collapsed folder for a moment to open it, so you can drop into its subfolders.
+- Press `Esc`, or drop the item back where it was, to cancel. A folder can't be moved into itself or into one of its own subfolders.
+
+![Dragging a note onto a folder](docs/screenshots/20-drag-move.png)
+
 <p>
   <img src="docs/screenshots/08-android-list.png" alt="File list on Android" width="260">
 </p>
@@ -86,14 +137,30 @@ Notes are saved automatically whenever you stop typing, so there is no save butt
 - **Formatting toolbar:** heading, bold, italic, strikethrough, code, link, bulleted list, numbered list, checklist, quote, undo, redo, and [find and replace](#find-and-replace).
 - **View modes** for `.md` files: **Edit**, **Side by side** (editor and preview together on wide screens), and **Preview**. On phones, use the eye button to switch to Preview.
 - Pressing Enter inside a list or checklist automatically continues with the next item.
+- **Checklists in Preview:** click a checkbox in Preview or Side by side view to tick or untick that item. The note is updated and saved right away, and `Ctrl+Z` in the editor undoes the change. Checkboxes inside code blocks are never touched.
 - The status bar shows the cursor position along with the word and character count.
-- Images with relative paths, such as `![](images/photo.png)`, are displayed from the storage folder. Links to other notes in the same folder can be clicked to open them.
+- Images with relative paths, such as `![](images/photo.png)`, are displayed from the storage folder. For a file opened from outside the storage folder, they are loaded from that file's own folder. Links to other notes in the same folder can be clicked to open them.
 - `.txt` files open as plain text without Markdown formatting.
 
 <p>
   <img src="docs/screenshots/09-android-editor.png" alt="Editor on Android" width="260">
   &nbsp;
   <img src="docs/screenshots/10-android-preview.png" alt="Preview on Android" width="260">
+</p>
+
+## Outline
+
+The outline lists every heading in the open Markdown note, so you can find your way around long notes quickly.
+
+- On Windows, press the **Outline** button (the list icon) in the top bar. On phones, open the **⋯** menu (**Note actions**) and choose **Outline**.
+- Subheadings are indented under their parent heading, and the number of headings is shown at the top.
+- Click a heading to jump to it. In Edit view the cursor moves to that heading, in Preview the page scrolls to it, and in Side by side view both panes follow.
+- Press `Esc` or click anywhere outside the list to close it. Headings inside code blocks are ignored.
+
+![Outline of a note](docs/screenshots/18-outline.png)
+
+<p>
+  <img src="docs/screenshots/23-android-outline.png" alt="Outline on Android" width="260">
 </p>
 
 ## Find and replace
@@ -108,6 +175,39 @@ Press `Ctrl+F` or the magnifying glass icon in the toolbar to search the open no
 - **`.*`** turns on regular expressions (regex) for advanced searches. An invalid pattern is flagged with the message *Invalid regex*.
 - Press `Ctrl+H` or the arrow button on the left to show the **Replace** row. **Replace** replaces the selected match, while **Replace all** replaces every match at once. You can undo a replacement with `Ctrl+Z` in the editor.
 - Press `Esc` or the **x** button to close the search. Your search term and options are remembered when you switch notes.
+
+## Print, PDF, and HTML export
+
+Open the **⋯** menu (**Note actions**) in the top bar while a note is open.
+
+- **Print or save as PDF** opens the system print dialog with the note laid out on clean white pages, using the same formatting as the preview. To get a PDF, choose **Microsoft Print to PDF** on Windows or **Save as PDF** on Android as the printer. The shortcut is `Ctrl+P`.
+- **Export to HTML** saves the note as a single `.html` file that opens in any web browser. Local images are embedded in the file, so you can share it on its own. Choose where to save it in the dialog that appears.
+- `.txt` notes are printed and exported as plain text.
+- Images from the internet are not loaded when printing, just like in the preview. In an exported HTML file they load when the file is opened while online.
+
+![Note actions menu](docs/screenshots/19-note-actions.png)
+
+<p>
+  <img src="docs/screenshots/22-android-note-actions.png" alt="Note actions on Android" width="260">
+</p>
+
+## Opening files with OneType
+
+**Windows (installer version)**
+- Double-click a `.md` or `.markdown` file in File Explorer to open it in OneType. If OneType is already running, the file opens in the same window instead of starting a second copy of the app.
+- `.txt` files keep their current default app. To open one in OneType, right-click it and choose **Open with**, then **OneType**.
+- A file that is already inside your storage folder opens like any other note and is highlighted in the file list.
+- A file outside your storage folder opens in place, marked with an **External** label next to its name. Your changes are saved back to that original file, and it does not appear in the file list. Hover over the label to see where the file is.
+- If another app is already the default for `.md` files, right-click a `.md` file, choose **Open with**, then **Choose another app**, pick **OneType**, and tick **Always use this app**.
+
+![A file opened from File Explorer](docs/screenshots/21-open-with.png)
+
+**Android**
+- In your file manager, open a `.md` or `.txt` file and pick **OneType** from the **Open with** list. You can also **Share** files from other apps, such as email attachments or chat downloads, to OneType.
+- OneType saves a copy in the main storage folder, opens it, and shows a message such as *Copied to your OneType folder: notes.md*. The original file is left untouched. Opening the same file again opens the existing copy instead of making a duplicate, while a file with the same name but different content is saved under a new name, such as `notes 2.md`.
+- A file that is already inside your storage folder opens directly, without making a copy.
+- Text shared from other apps, such as a link from the browser, becomes a new note named after its title or first line.
+- Files larger than 10 MB and files that are not text are not opened. OneType shows a message explaining why.
 
 ## Sending notes to another device
 
@@ -180,6 +280,7 @@ OneType is available in **English (US)** and **Indonesian**. Switch languages in
 | `Ctrl+N` | New file |
 | `Ctrl+Shift+N` | New folder |
 | `Ctrl+S` | Save now |
+| `Ctrl+P` | Print or save as PDF |
 | `Ctrl+E` | Switch between Edit and Preview |
 | `Ctrl+B` / `Ctrl+I` | Bold / italic |
 | `Ctrl+K` | Insert link |
@@ -195,6 +296,12 @@ OneType is available in **English (US)** and **Indonesian**. Switch languages in
 
 **Where are my notes stored?**
 In the storage folder you chose, as regular `.md` and `.txt` files. You are free to open them with other apps, copy them, or back them up. If the open file is changed by another app, OneType reloads it when you return to the OneType window or press **Reload**.
+
+**I edited a file opened from my Android file manager, but the original did not change.**
+On Android, files opened or shared from other apps are copied into your storage folder first, and OneType edits that copy. Use **Send** or your file manager to move the updated copy elsewhere if you need to. On Windows, files opened from File Explorer are edited in place.
+
+**Double-clicking a `.md` file on Windows opens another app.**
+Another app is set as the default for `.md` files. Right-click the file, choose **Open with**, then **Choose another app**, pick **OneType**, and tick **Always use this app**. The portable version of OneType does not register itself for `.md` files.
 
 **Does OneType need the internet?**
 No. Every feature works offline. Sending notes only uses the local network (Wi-Fi or hotspot) and never goes through a server.
