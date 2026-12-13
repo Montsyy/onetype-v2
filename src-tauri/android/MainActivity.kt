@@ -157,6 +157,21 @@ class MainActivity : TauriActivity() {
     return lock.isHeld
   }
 
+  private fun deviceName(): String {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+      val name = runCatching {
+        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
+      }.getOrNull()
+      if (!name.isNullOrBlank()) return name
+    }
+    val manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+    return if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) {
+      Build.MODEL
+    } else {
+      "$manufacturer ${Build.MODEL}"
+    }
+  }
+
   inner class Bridge {
     @JavascriptInterface
     fun hasAllFilesAccess(): Boolean = this@MainActivity.hasAllFilesAccess()
@@ -180,6 +195,9 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun setMulticastLock(enabled: Boolean): Boolean = setMulticast(enabled)
+
+    @JavascriptInterface
+    fun deviceName(): String = this@MainActivity.deviceName()
 
     @JavascriptInterface
     fun setDarkTheme(dark: Boolean) {

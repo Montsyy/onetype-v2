@@ -6,32 +6,33 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 
 ```
 ┌──────────────────────────── WebView (Svelte 5 + TS + Tailwind) ────────────────────────────┐
-│  Sidebar / FileList     EditorPane (CodeMirror 6)     PreviewPane (marked + DOMPurify)     │
-│  SendDialog (QR)        ReceiveDialog (scan QR / kode)                                     │
+│  Sidebar (pohon folder)   EditorPane (CodeMirror 6)   PreviewPane (marked + DOMPurify)     │
+│  SendDialog (QR + kode)   ReceiveDialog (kode / pindai QR)   MoveDialog / FolderPicker      │
 │        │                         │                                  │                       │
-│  stores/*.svelte.ts ── plugin-store (settings.json: storageDir, tema, mode editor)          │
+│  stores/*.svelte.ts ── plugin-store (settings.json: folder, tema, folder terbuka, auto-import)
 │        │                         │                                  │                       │
-│  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file)   plugin-barcode-scanner     │
-│  window.OneTypeAndroid (bridge Kotlin: folder picker SAF, izin All Files, MulticastLock)    │
+│  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file/folder)   plugin-barcode-scanner
+│  window.OneTypeAndroid (bridge Kotlin: SAF, izin All Files, MulticastLock, nama perangkat) │
 └────────────────────────────────────────────┬──────────────────────────────────────────────┘
                                              │ invoke / event (IPC)
 ┌────────────────────────────────────────────┴──────────────────────────────────────────────┐
 │ Rust core (src-tauri)                                                                      │
-│  storage::  validasi path, daftar folder aktif ke fs scope, nama file aman, auto-save      │
-│  transfer:: token.rs   kode one-time 6 digit + kedaluwarsa                                 │
-│             server.rs  axum + tokio, HTTP sementara di 0.0.0.0:<port acak>                 │
-│             discovery  mdns-sd (_onetype._tcp) + fallback UDP broadcast                    │
-│             client.rs  reqwest (tanpa TLS) unduh file ke folder aktif                      │
-│             local-ip-address  IP LAN untuk payload QR {"ip","port","token"}                │
+│  storage::   storage_activate (validasi + fs scope), storage_scan (pohon folder rekursif)  │
+│  import::    import_md_from_downloads (Android: Download -> folder aktif, no-op di Windows)│
+│  transfer::  protocol.rs   kode 6 digit, sanitasi nama file/folder, batas ukuran           │
+│              network.rs    if-addrs + local-ip-address, skor antarmuka Wi-Fi/LAN          │
+│              server.rs     axum + tokio, HTTP sementara di 0.0.0.0:<port acak>             │
+│              discovery.rs  mdns-sd (_onetype._tcp) + UDP broadcast port 47231             │
+│              client.rs     reqwest (tanpa TLS/proxy), unduh ke folder tujuan               │
 └────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Alur transfer LAN
 
-1. Pengirim menekan **Kirim** → Rust membuat kode 6 digit, menyalakan server axum, mengiklankan mDNS dan mendengarkan UDP broadcast.
-2. UI pengirim menampilkan QR berisi `{"ip","port","token"}` dan kode pendek.
-3. Penerima memindai QR (Android, `tauri-plugin-barcode-scanner`) **atau** mengetik kode → Rust mencari pengirim via mDNS/UDP.
-4. Penerima mengunduh file dengan token, menyimpannya ke folder penyimpanan aktif, lalu token hangus dan server dimatikan.
+1. Pengirim memilih file lalu menekan **Buat kode**. Rust membaca file (hanya dari folder aktif), membuat kode 6 digit, menyalakan server axum di port acak, mengiklankan `_onetype._tcp.local.` lewat mDNS, dan menjawab UDP broadcast di port 47231.
+2. UI pengirim menampilkan QR berisi `{"v":1,"ip","port","token","ips":[...]}` beserta kode pendek dan hitung mundur 10 menit.
+3. Penerima memindai QR (Android, `tauri-plugin-barcode-scanner`) **atau** mengetik kode. Dengan QR, penerima langsung menghubungi IP yang tertera. Dengan kode, penerima mencari pengirim lewat mDNS dan UDP broadcast secara paralel lalu mencoba kode ke setiap kandidat.
+4. Penerima mengambil `GET /v1/manifest` dan `GET /v1/files/{id}` dengan header `x-onetype-token`, menyimpan file ke folder tujuan (struktur subfolder ikut dibuat), lalu `POST /v1/done`. Server pengirim langsung mati.
 
 ## Struktur folder
 
@@ -48,7 +49,7 @@ onetype-v2/
 │   └── patch-android.mjs           injeksi izin AndroidManifest, MainActivity, proguard, ikon
 ├── src/                            frontend
 │   ├── main.ts
-│   ├── App.svelte                  layout, siklus hidup app, shortcut Ctrl+S / Ctrl+N
+│   ├── App.svelte                  layout, siklus hidup app, dialog, shortcut
 │   ├── app.css
 │   └── lib/
 │       ├── platform.ts             deteksi Android + bridge Kotlin (OneTypeAndroid)
@@ -56,17 +57,22 @@ onetype-v2/
 │       ├── format.ts               waktu relatif & ukuran file
 │       ├── api/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
-│       │   └── notes.ts            CRUD file via plugin-fs, validasi nama, simpan atomik
+│       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
+│       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
+│       │   └── importer.ts         import_md_from_downloads
 │       ├── editor/
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
 │       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
 │       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan
 │       ├── stores/
-│       │   ├── settings.svelte.ts  plugin-store (settings.json): folder, mode tampilan, tema, huruf
-│       │   ├── workspace.svelte.ts daftar file, file aktif, auto-save
+│       │   ├── settings.svelte.ts  plugin-store (settings.json)
+│       │   ├── workspace.svelte.ts pohon folder, file aktif, auto-save, operasi folder
+│       │   ├── importer.svelte.ts  auto-import Download (pemicu, throttle, toast)
+│       │   ├── scanner.svelte.ts   status pemindaian QR
 │       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
 │       │   └── toast.svelte.ts
-│       └── components/             StorageSetup, Sidebar, NameDialog, NoteView, EditorPane,
+│       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
+│                                   SendDialog, ReceiveDialog, ScanOverlay, NoteView, EditorPane,
 │                                   PreviewPane, AppearanceMenu, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
@@ -80,10 +86,18 @@ onetype-v2/
     ├── icons/                      ikon desktop + android/mipmap-*
     └── src/
         ├── main.rs
-        ├── lib.rs                  registrasi plugin + command
+        ├── lib.rs                  registrasi plugin, state, command
         ├── error.rs                AppError {kind, message} untuk frontend
-        ├── storage.rs              storage_activate: buat/validasi folder, uji tulis, fs & asset scope
-        └── transfer/               (modul 3)
+        ├── storage.rs              storage_activate, storage_scan, StorageState
+        ├── import.rs               import_md_from_downloads (Android) + no-op desktop
+        └── transfer/
+            ├── mod.rs              command transfer_* dan TransferState
+            ├── protocol.rs         tipe manifest, kode, sanitasi, batas
+            ├── network.rs          daftar IP lokal, broadcast, filter peer LAN
+            ├── discovery.rs        mDNS + UDP responder/browser
+            ├── server.rs           server axum pengirim
+            ├── client.rs           penerima: pencarian, unduh, simpan anti-timpa
+            └── tests.rs            uji loopback pengirim-penerima
 ```
 
 `src-tauri/gen/` tidak di-commit: proyek Android dibuat ulang oleh CI lewat `tauri android init`, lalu dipatch oleh `scripts/patch-android.mjs`.
@@ -130,20 +144,53 @@ Lalu tambahkan di **Settings → Secrets and variables → Actions**:
 | Toolbar format + Enter melanjutkan daftar | Ya | Undo, redo, cari |
 | Cari & ganti, undo per file, auto-save | Ya | Ya |
 
-Pintasan: `Ctrl+S` simpan, `Ctrl+N` file baru, `Ctrl+E` Edit/Preview, `Ctrl+B` tebal, `Ctrl+I` miring, `Ctrl+K` tautan, `Ctrl+F` cari, `Ctrl+=`/`Ctrl+-`/`Ctrl+0` ukuran huruf.
+Pintasan: `Ctrl+S` simpan, `Ctrl+N` file baru, `Ctrl+Shift+N` folder baru, `Ctrl+E` Edit/Preview, `Ctrl+B` tebal, `Ctrl+I` miring, `Ctrl+K` tautan, `Ctrl+F` cari, `Ctrl+=`/`Ctrl+-`/`Ctrl+0` ukuran huruf.
 
 Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat dari folder penyimpanan lewat asset protocol, gambar dan tautan internet tidak dibuka, tautan ke `.md`/`.txt` lain di folder yang sama membuka file tersebut.
+
+## Folder dan pengelompokan
+
+- Sidebar menampilkan pohon folder dari folder penyimpanan aktif (hingga 8 tingkat). Folder yang dibuka dan ditutup diingat di `settings.json`.
+- Tombol folder di samping **File baru** membuat folder baru. Menu ⋯ pada folder: **File baru di sini**, **Subfolder baru**, **Ganti nama**, **Pindahkan**, **Kirim isi folder**, **Hapus folder** (beserta isinya, dengan konfirmasi).
+- Menu ⋯ pada file: **Ganti nama**, **Pindahkan** ke folder lain, **Kirim via LAN**, **Hapus**.
+- Mengklik folder menjadikannya lokasi untuk file/folder baru (ditandai di bawah tombol). Folder file yang sedang dibuka otomatis menjadi lokasi aktif.
+- Mengganti nama atau memindahkan folder yang berisi file aktif tetap aman: perubahan disimpan dulu dan editor mengikuti path baru.
+- Folder tersembunyi (diawali titik) dan folder yang hanya berisi file non-catatan tidak ditampilkan. Folder kosong tetap tampil.
+
+## Transfer LAN
+
+**Kirim:** tombol **Kirim** di sidebar, menu file **Kirim via LAN**, atau menu folder **Kirim isi folder**. Pilih file (bisa per folder), tekan **Buat kode**, lalu tunjukkan QR atau kode 6 digit ke penerima.
+
+**Terima:** tombol **Terima**, pilih folder tujuan (opsional), lalu ketik kode atau tekan **Pindai QR** (Android). File yang namanya sudah ada tidak ditimpa, melainkan disimpan sebagai `nama 2.md`. Struktur subfolder dari pengirim ikut dibuat di dalam folder tujuan.
+
+Keamanan dan batas:
+- Kode berlaku 10 menit, hanya untuk satu penerima (dikunci ke IP penerima pertama), dan sesi berhenti otomatis setelah 10 percobaan kode salah.
+- Hanya file `.md`/`.txt` dari folder penyimpanan aktif yang bisa dikirim. Maksimal 100 file, 10 MB per file, 50 MB per sesi.
+- Nama file dan folder dari pengirim disanitasi (tanpa `..`, path absolut, karakter terlarang, nama cadangan Windows). Ekstensi selain `.md`/`.txt` diubah menjadi `.txt`.
+- Hanya alamat jaringan lokal (privat, link-local, CGNAT, atau satu subnet) yang dihubungi. Lalu lintas berupa HTTP biasa tanpa enkripsi, jadi gunakan di jaringan tepercaya (Wi-Fi rumah atau hotspot sendiri).
+
+Jika penerima tidak menemukan pengirim: pastikan kedua perangkat di Wi-Fi/hotspot yang sama, Wi-Fi tidak mengaktifkan *client/AP isolation* (umum di Wi-Fi publik), dan di Windows OneType diizinkan di firewall untuk jaringan **Private**. Memindai QR biasanya tetap berhasil walau mDNS/broadcast diblokir.
+
+## Auto-Import Download (Android)
+
+- Command Rust `import_md_from_downloads` memindai `/storage/emulated/0/Download` (tidak rekursif) dan **memindahkan** semua file `.md` ke folder penyimpanan aktif. Di Windows command ini no-op (mengembalikan daftar kosong).
+- Pemindahan memakai `std::fs::rename`, dengan fallback `std::fs::copy` + `std::fs::remove_file` bila beda mount point. Jika sumber gagal dihapus, salinan dibatalkan agar tidak terjadi duplikasi.
+- Nama yang sudah ada tidak ditimpa: `catatan.md` menjadi `catatan (1).md`, `catatan (2).md`, dan seterusnya.
+- File tersembunyi (mis. `.pending-...` milik DownloadManager) dan file yang diubah kurang dari 3 detik lalu (masih diunduh) dilewati sampai pemindaian berikutnya.
+- Pemicu otomatis: saat aplikasi dibuka, saat kembali ke foreground (`visibilitychange` dan event resume dari `MainActivity`), dan setelah folder penyimpanan diganti. Pemicu manual: tombol **Scan Download** di sidebar (hanya Android).
+- Toggle **Auto-Import Download** ada di menu pengaturan (ikon huruf T), disimpan di `tauri-plugin-store` (`autoImportDownloads`, default aktif). Tombol manual tetap berfungsi walau toggle mati.
+- Izin: `MANAGE_EXTERNAL_STORAGE` (Android 11+), `WRITE_EXTERNAL_STORAGE` sampai API 29, dan `READ_EXTERNAL_STORAGE` sampai API 32 sudah diinjeksi oleh `scripts/patch-android.mjs`. Bila izin "Akses semua file" belum diberikan, tombol manual membuka layar pengaturannya. Command ini memakai `std::fs` di Rust sehingga tidak membutuhkan scope `plugin-fs`, dan command aplikasi Tauri v2 otomatis diizinkan untuk jendela `main` karena proyek tidak memakai app manifest ACL.
 
 ## Catatan platform
 
 **Android**
 - Akses folder bebas memakai izin `MANAGE_EXTERNAL_STORAGE` (cocok untuk sideload/pribadi). Aplikasi akan membuka layar pengaturan "Akses semua file" saat pertama memilih folder.
 - Folder dipilih lewat Storage Access Framework, lalu URI dikonversi menjadi path biasa (mis. `/storage/emulated/0/Documents/Catatan`).
-- `MulticastLock` diaktifkan selama pencarian perangkat agar mDNS/UDP broadcast bisa diterima.
-- Izin kamera diminta saat memindai QR.
+- `MulticastLock` diaktifkan selama dialog Kirim/Terima terbuka agar mDNS/UDP broadcast bisa diterima.
+- Izin kamera diminta saat memindai QR. Tombol kembali (back) membatalkan pemindaian.
 
 **Windows**
-- Saat pertama kali mengirim file, Windows Defender Firewall akan meminta izin. Pilih **Private networks**.
+- Saat pertama kali mengirim file, Windows Defender Firewall akan meminta izin. Pilih **Private networks**. Profil jaringan Wi-Fi juga harus *Private*, bukan *Public*.
 - Membutuhkan WebView2 Runtime (sudah bawaan Windows 10 21H2+ dan Windows 11).
 
 ## Pengembangan lokal (opsional)
@@ -152,4 +199,10 @@ Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat da
 npm install
 npm run tauri dev
 npm run tauri android dev
+```
+
+Uji backend (termasuk transfer loopback pengirim-penerima dan auto-import):
+
+```bash
+cd src-tauri && cargo test --lib
 ```

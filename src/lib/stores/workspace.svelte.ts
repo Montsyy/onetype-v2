@@ -1,10 +1,20 @@
 import {
+  createFolder,
   createNote,
+  deleteFolder,
   deleteNote,
-  listNotes,
+  isInside,
+  isRelInside,
+  joinPath,
+  joinRel,
+  moveFolder,
+  moveNote,
   readNote,
+  renameFolder,
   renameNote,
+  scanStorage,
   writeNote,
+  type FolderEntry,
   type NoteEntry,
   type NoteKind,
 } from "../api/notes";
@@ -22,6 +32,9 @@ const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" })
 class Workspace {
   dir = $state<StorageDir | null>(null);
   notes = $state<NoteEntry[]>([]);
+  folders = $state<FolderEntry[]>([]);
+  currentFolder = $state("");
+  truncated = $state(false);
   loading = $state(false);
   query = $state("");
   active = $state<NoteEntry | null>(null);
@@ -31,12 +44,67 @@ class Workspace {
   saveState = $state<SaveState>("idle");
   saveError = $state<string | null>(null);
 
-  visibleNotes = $derived.by(() => {
-    const query = this.query.trim().toLowerCase();
-    const list = query ? this.notes.filter((note) => note.name.toLowerCase().includes(query)) : [...this.notes];
+  sortedNotes = $derived.by(() => {
+    const list = [...this.notes];
     if (settings.sortMode === "name") return list.sort((a, b) => collator.compare(a.name, b.name));
     return list.sort((a, b) => b.modified - a.modified || collator.compare(a.name, b.name));
   });
+
+  visibleNotes = $derived.by(() => {
+    const query = this.query.trim().toLowerCase();
+    if (!query) return this.sortedNotes;
+    return this.sortedNotes.filter(
+      (note) => note.name.toLowerCase().includes(query) || note.folder.toLowerCase().includes(query),
+    );
+  });
+
+  folderChildren = $derived.by(() => {
+    const map = new Map<string, FolderEntry[]>();
+    for (const folder of this.folders) {
+      const list = map.get(folder.parent) ?? [];
+      list.push(folder);
+      map.set(folder.parent, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => collator.compare(a.name, b.name));
+    return map;
+  });
+
+  noteChildren = $derived.by(() => {
+    const map = new Map<string, NoteEntry[]>();
+    for (const note of this.sortedNotes) {
+      const list = map.get(note.folder) ?? [];
+      list.push(note);
+      map.set(note.folder, list);
+    }
+    return map;
+  });
+
+  folderCounts = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const note of this.notes) {
+      let rel = note.folder;
+      while (rel) {
+        counts.set(rel, (counts.get(rel) ?? 0) + 1);
+        const index = rel.lastIndexOf("/");
+        rel = index === -1 ? "" : rel.slice(0, index);
+      }
+    }
+    return counts;
+  });
+
+  folderOrder = $derived.by(() => {
+    const ordered: FolderEntry[] = [];
+    const visit = (rel: string) => {
+      for (const folder of this.folderChildren.get(rel) ?? []) {
+        ordered.push(folder);
+        visit(folder.rel);
+      }
+    };
+    visit("");
+    return ordered;
+  });
+
+  expanded = $derived(new Set(settings.expandedFolders));
 
   #debounce: ReturnType<typeof setTimeout> | null = null;
   #maxWait: ReturnType<typeof setTimeout> | null = null;
@@ -51,6 +119,7 @@ class Workspace {
     if (changed) {
       this.#closeActive();
       this.query = "";
+      this.currentFolder = "";
     }
     await settings.update("storageDir", info.path, true);
     await this.refresh();
@@ -64,9 +133,17 @@ class Workspace {
     if (!this.dir) return;
     this.loading = true;
     try {
-      const list = await listNotes(this.dir.path);
-      this.notes = list;
-      await this.#syncActive(list);
+      const result = await scanStorage();
+      this.notes = result.notes;
+      this.folders = result.folders;
+      if (result.truncated && !this.truncated) {
+        toasts.show("Folder terlalu besar. Sebagian subfolder tidak ditampilkan.", "error", 6000);
+      }
+      this.truncated = result.truncated;
+      if (this.currentFolder && !this.folders.some((folder) => folder.rel === this.currentFolder)) {
+        this.currentFolder = "";
+      }
+      await this.#syncActive(result.notes);
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     } finally {
@@ -107,6 +184,7 @@ class Workspace {
       this.saveError = null;
       this.#knownModified = note.modified;
       this.docVersion++;
+      this.currentFolder = note.folder;
       await settings.update("lastOpenedFile", note.path);
       return true;
     } catch (error) {
@@ -136,19 +214,142 @@ class Workspace {
     return job;
   }
 
-  async create(base: string, kind: NoteKind): Promise<NoteEntry> {
+  folderPath(rel: string): string {
     if (!this.dir) throw new UserError("Folder penyimpanan belum dipilih.");
-    const note = await createNote(this.dir.path, base, kind);
+    if (!rel) return this.dir.path;
+    const folder = this.folders.find((item) => item.rel === rel);
+    if (!folder) throw new UserError("Folder tidak ditemukan. Muat ulang daftar file.", "notFound");
+    return folder.path;
+  }
+
+  folderLabel(rel: string): string {
+    return rel ? rel.split("/").join(" / ") : (this.dir?.name ?? "Folder utama");
+  }
+
+  namesIn(rel: string): string[] {
+    return (this.noteChildren.get(rel) ?? []).map((note) => note.name);
+  }
+
+  selectFolder(rel: string): void {
+    this.currentFolder = rel;
+  }
+
+  async setExpanded(rel: string, open: boolean): Promise<void> {
+    const next = new Set(settings.expandedFolders);
+    if (open) {
+      let cursor = rel;
+      while (cursor) {
+        next.add(cursor);
+        const index = cursor.lastIndexOf("/");
+        cursor = index === -1 ? "" : cursor.slice(0, index);
+      }
+    } else {
+      next.delete(rel);
+    }
+    await settings.update("expandedFolders", [...next]);
+  }
+
+  async create(base: string, kind: NoteKind, folder = this.currentFolder): Promise<NoteEntry> {
+    const note = await createNote(this.folderPath(folder), folder, base, kind);
     this.notes = [...this.notes.filter((item) => item.path !== note.path), note];
+    if (folder) await this.setExpanded(folder, true);
     await this.open(note);
     return note;
   }
 
+  async createFolder(name: string, parent = this.currentFolder): Promise<string> {
+    await createFolder(this.folderPath(parent), name);
+    const rel = joinRel(parent, name.trim());
+    await this.refresh();
+    if (!this.folders.some((folder) => folder.rel === rel)) {
+      this.folders = [
+        ...this.folders,
+        { name: name.trim(), path: joinPath(this.folderPath(parent), name.trim()), rel, parent },
+      ];
+    }
+    await this.setExpanded(rel, true);
+    this.currentFolder = rel;
+    return rel;
+  }
+
+  async #prepareFolderChange(path: string): Promise<void> {
+    if (this.active && isInside(this.active.path, path) && !(await this.flush())) {
+      throw new UserError("Perubahan gagal disimpan. Coba lagi setelah file tersimpan.");
+    }
+  }
+
+  async #relocate(oldPath: string, newPath: string, oldRel: string, newRel: string): Promise<void> {
+    if (this.active && isInside(this.active.path, oldPath)) {
+      const path = newPath + this.active.path.slice(oldPath.length);
+      const folder = newRel + this.active.folder.slice(oldRel.length);
+      this.active = { ...this.active, path, folder };
+      await settings.update("lastOpenedFile", path);
+    }
+    const remap = (rel: string) => (isRelInside(rel, oldRel) ? newRel + rel.slice(oldRel.length) : rel);
+    await settings.update("expandedFolders", settings.expandedFolders.map(remap));
+    this.currentFolder = remap(this.currentFolder);
+    await this.refresh();
+  }
+
+  async renameFolder(folder: FolderEntry, name: string): Promise<string> {
+    await this.#prepareFolderChange(folder.path);
+    const path = await renameFolder(folder, name);
+    const rel = joinRel(folder.parent, name.trim());
+    await this.#relocate(folder.path, path, folder.rel, rel);
+    return rel;
+  }
+
+  async moveFolder(folder: FolderEntry, target: string): Promise<string> {
+    if (isRelInside(target, folder.rel) && target !== "") {
+      throw new UserError("Folder tidak bisa dipindahkan ke dalam dirinya sendiri.");
+    }
+    if (target === folder.parent) return folder.rel;
+    await this.#prepareFolderChange(folder.path);
+    const path = await moveFolder(folder, this.folderPath(target));
+    const rel = joinRel(target, folder.name);
+    await this.#relocate(folder.path, path, folder.rel, rel);
+    if (target) await this.setExpanded(target, true);
+    return rel;
+  }
+
+  async deleteFolder(folder: FolderEntry): Promise<void> {
+    const affectsActive = !!this.active && isInside(this.active.path, folder.path);
+    if (affectsActive) {
+      this.#clearTimers();
+      this.dirty = false;
+      await this.#queue;
+    }
+    await deleteFolder(folder.path);
+    if (affectsActive) {
+      this.#closeActive();
+      await settings.update("lastOpenedFile", null);
+    }
+    await settings.update(
+      "expandedFolders",
+      settings.expandedFolders.filter((rel) => !isRelInside(rel, folder.rel)),
+    );
+    if (isRelInside(this.currentFolder, folder.rel)) this.currentFolder = folder.parent;
+    await this.refresh();
+  }
+
+  async moveNote(note: NoteEntry, target: string): Promise<NoteEntry> {
+    if (target === note.folder) return note;
+    const isActive = this.active?.path === note.path;
+    if (isActive && !(await this.flush())) throw new UserError("Perubahan gagal disimpan, file tidak dipindahkan.");
+    const moved = await moveNote(note, this.folderPath(target), target);
+    this.notes = this.notes.map((item) => (item.path === note.path ? moved : item));
+    if (isActive) {
+      this.active = moved;
+      await settings.update("lastOpenedFile", moved.path);
+    }
+    if (target) await this.setExpanded(target, true);
+    return moved;
+  }
+
   async rename(note: NoteEntry, base: string, kind: NoteKind): Promise<NoteEntry> {
-    if (!this.dir) throw new UserError("Folder penyimpanan belum dipilih.");
     const isActive = this.active?.path === note.path;
     if (isActive && !(await this.flush())) throw new UserError("Perubahan gagal disimpan, rename dibatalkan.");
-    const renamed = await renameNote(this.dir.path, note, base, kind);
+    const renamed = await renameNote(note, base, kind);
     this.notes = this.notes.map((item) => (item.path === note.path ? renamed : item));
     if (isActive) {
       this.active = renamed;

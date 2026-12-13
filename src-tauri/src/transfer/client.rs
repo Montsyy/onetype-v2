@@ -1,0 +1,402 @@
+use std::collections::HashSet;
+use std::io::ErrorKind;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use reqwest::{Client, Response, StatusCode};
+use serde::Serialize;
+use tokio::io::AsyncWriteExt;
+use tokio::sync::{mpsc, watch};
+use tokio::task::{JoinHandle, JoinSet};
+
+use super::discovery;
+use super::protocol::{
+    sanitize_file_name, sanitize_folder, DoneBody, Manifest, MAX_FILES, MAX_FILE_SIZE,
+    MAX_TOTAL_SIZE, PROTOCOL_VERSION, TOKEN_HEADER,
+};
+use super::server::Emit;
+use crate::error::{AppError, AppResult};
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
+const FILE_TIMEOUT: Duration = Duration::from_secs(60);
+const MANIFEST_LIMIT: u64 = 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReceiveState {
+    Searching,
+    Receiving,
+    Completed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceiveEvent {
+    pub session_id: u64,
+    pub state: ReceiveState,
+    pub sender: Option<String>,
+    pub received: usize,
+    pub total: usize,
+    pub file: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceivedFile {
+    pub name: String,
+    pub folder: String,
+    pub path: String,
+    pub original: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceiveResult {
+    pub sender: String,
+    pub files: Vec<ReceivedFile>,
+}
+
+pub struct ReceiveRequest {
+    pub session_id: u64,
+    pub dir: PathBuf,
+    pub code: String,
+    pub hosts: Vec<Ipv4Addr>,
+    pub port: Option<u16>,
+    pub discovery: bool,
+    pub search_timeout: Duration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum ProbeError {
+    Unreachable,
+    Invalid,
+    Closed,
+    Busy,
+    WrongCode,
+}
+
+impl ProbeError {
+    fn message(self) -> &'static str {
+        match self {
+            Self::WrongCode => "Kode salah atau sesi pengiriman sudah berakhir.",
+            Self::Busy => "Pengirim sedang terhubung dengan perangkat lain.",
+            Self::Closed => "Sesi pengiriman sudah ditutup. Minta pengirim membuat kode baru.",
+            Self::Invalid => "Perangkat yang ditemukan bukan pengirim OneType yang valid.",
+            Self::Unreachable => {
+                "Pengirim tidak ditemukan. Pastikan kedua perangkat terhubung ke Wi-Fi atau hotspot yang sama dan layar Kirim masih terbuka."
+            }
+        }
+    }
+}
+
+struct Found {
+    base: String,
+    manifest: Manifest,
+}
+
+fn http_client() -> AppResult<Client> {
+    Client::builder()
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(3))
+        .pool_max_idle_per_host(1)
+        .build()
+        .map_err(|_| AppError::transfer("Gagal menyiapkan koneksi jaringan."))
+}
+
+async fn read_limited(mut response: Response, limit: u64) -> Result<Vec<u8>, &'static str> {
+    let mut data = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "Koneksi ke pengirim terputus.")?
+    {
+        if (data.len() + chunk.len()) as u64 > limit {
+            return Err("Data dari pengirim melebihi ukuran yang diumumkan.");
+        }
+        data.extend_from_slice(&chunk);
+    }
+    Ok(data)
+}
+
+async fn probe(client: Client, addr: SocketAddr, code: String) -> Result<Found, ProbeError> {
+    let base = format!("http://{addr}");
+    let response = client
+        .get(format!("{base}/v1/manifest"))
+        .header(TOKEN_HEADER, code)
+        .timeout(PROBE_TIMEOUT)
+        .send()
+        .await
+        .map_err(|_| ProbeError::Unreachable)?;
+    match response.status() {
+        StatusCode::OK => {}
+        StatusCode::UNAUTHORIZED => return Err(ProbeError::WrongCode),
+        StatusCode::CONFLICT => return Err(ProbeError::Busy),
+        StatusCode::GONE => return Err(ProbeError::Closed),
+        _ => return Err(ProbeError::Invalid),
+    }
+    let body = read_limited(response, MANIFEST_LIMIT)
+        .await
+        .map_err(|_| ProbeError::Invalid)?;
+    let manifest: Manifest = serde_json::from_slice(&body).map_err(|_| ProbeError::Invalid)?;
+    if manifest.v != PROTOCOL_VERSION {
+        return Err(ProbeError::Invalid);
+    }
+    Ok(Found { base, manifest })
+}
+
+fn abort_all(tasks: &[JoinHandle<()>]) {
+    for task in tasks {
+        task.abort();
+    }
+}
+
+async fn locate(client: &Client, request: &ReceiveRequest) -> AppResult<Found> {
+    let (tx, mut rx) = mpsc::unbounded_channel::<SocketAddr>();
+    if let Some(port) = request.port {
+        for host in &request.hosts {
+            let _ = tx.send(SocketAddr::from((*host, port)));
+        }
+    }
+    let browsers = if request.discovery {
+        discovery::spawn_browse(tx.clone())
+    } else {
+        Vec::new()
+    };
+    drop(tx);
+
+    let deadline = tokio::time::sleep(request.search_timeout);
+    tokio::pin!(deadline);
+    let mut seen = HashSet::new();
+    let mut probes = JoinSet::new();
+    let mut open = true;
+    let mut worst: Option<ProbeError> = None;
+
+    let outcome = loop {
+        if !open && probes.is_empty() {
+            break None;
+        }
+        tokio::select! {
+            candidate = rx.recv(), if open => match candidate {
+                Some(addr) => {
+                    if seen.insert(addr) {
+                        probes.spawn(probe(client.clone(), addr, request.code.clone()));
+                    }
+                }
+                None => open = false,
+            },
+            joined = probes.join_next(), if !probes.is_empty() => match joined {
+                Some(Ok(Ok(found))) => break Some(found),
+                Some(Ok(Err(error))) => worst = worst.max(Some(error)),
+                _ => {}
+            },
+            _ = &mut deadline => break None,
+        }
+    };
+
+    abort_all(&browsers);
+    probes.abort_all();
+    outcome.ok_or_else(|| AppError::transfer(worst.unwrap_or(ProbeError::Unreachable).message()))
+}
+
+fn validate_manifest(manifest: &Manifest) -> AppResult<()> {
+    if manifest.files.is_empty() {
+        return Err(AppError::transfer(
+            "Pengirim tidak menyertakan file apa pun.",
+        ));
+    }
+    if manifest.files.len() > MAX_FILES {
+        return Err(AppError::transfer(format!(
+            "Jumlah file melebihi batas {MAX_FILES} file."
+        )));
+    }
+    let mut total = 0u64;
+    for file in &manifest.files {
+        if file.size > MAX_FILE_SIZE {
+            return Err(AppError::transfer(format!(
+                "\"{}\" melebihi batas 10 MB.",
+                file.name
+            )));
+        }
+        total += file.size;
+    }
+    if total > MAX_TOTAL_SIZE {
+        return Err(AppError::transfer(
+            "Total ukuran file melebihi batas 50 MB.",
+        ));
+    }
+    Ok(())
+}
+
+pub async fn save_unique(
+    root: &Path,
+    folder: &str,
+    original: &str,
+    data: &[u8],
+) -> AppResult<ReceivedFile> {
+    let parts = sanitize_folder(folder);
+    let dir = parts
+        .iter()
+        .fold(root.to_path_buf(), |path, part| path.join(part));
+    if !parts.is_empty() {
+        tokio::fs::create_dir_all(&dir).await?;
+    }
+    let clean = sanitize_file_name(original);
+    let (base, ext) = clean.rsplit_once('.').unwrap_or((clean.as_str(), "txt"));
+    for attempt in 1..=999u32 {
+        let name = if attempt == 1 {
+            clean.clone()
+        } else {
+            format!("{base} {attempt}.{ext}")
+        };
+        let path = dir.join(&name);
+        let mut file = match tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .await
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.into()),
+        };
+        let written = async {
+            file.write_all(data).await?;
+            file.flush().await?;
+            file.sync_all().await
+        }
+        .await;
+        drop(file);
+        if let Err(error) = written {
+            let _ = tokio::fs::remove_file(&path).await;
+            return Err(error.into());
+        }
+        return Ok(ReceivedFile {
+            name,
+            folder: parts.join("/"),
+            path: path.to_string_lossy().into_owned(),
+            original: original.to_string(),
+            size: data.len() as u64,
+        });
+    }
+    Err(AppError::transfer(format!(
+        "Terlalu banyak file bernama \"{clean}\" di folder ini."
+    )))
+}
+
+async fn download(
+    client: &Client,
+    request: &ReceiveRequest,
+    found: &Found,
+    emit: &Emit<ReceiveEvent>,
+    saved: &mut Vec<ReceivedFile>,
+) -> AppResult<()> {
+    let total = found.manifest.files.len();
+    let sender = Some(found.manifest.sender.clone());
+    for file in &found.manifest.files {
+        let response = client
+            .get(format!("{}/v1/files/{}", found.base, file.id))
+            .header(TOKEN_HEADER, &request.code)
+            .timeout(FILE_TIMEOUT)
+            .send()
+            .await
+            .map_err(|_| AppError::transfer("Koneksi ke pengirim terputus."))?;
+        if response.status() != StatusCode::OK {
+            return Err(AppError::transfer(format!(
+                "Pengirim menolak permintaan file \"{}\".",
+                file.name
+            )));
+        }
+        let data = read_limited(response, file.size)
+            .await
+            .map_err(AppError::transfer)?;
+        if data.len() as u64 != file.size {
+            return Err(AppError::transfer(format!(
+                "File \"{}\" tidak diterima lengkap.",
+                file.name
+            )));
+        }
+        let stored = save_unique(&request.dir, &file.folder, &file.name, &data).await?;
+        emit(ReceiveEvent {
+            session_id: request.session_id,
+            state: ReceiveState::Receiving,
+            sender: sender.clone(),
+            received: saved.len() + 1,
+            total,
+            file: Some(stored.name.clone()),
+        });
+        saved.push(stored);
+    }
+    Ok(())
+}
+
+async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<ReceiveResult> {
+    let client = http_client()?;
+    emit(ReceiveEvent {
+        session_id: request.session_id,
+        state: ReceiveState::Searching,
+        sender: None,
+        received: 0,
+        total: 0,
+        file: None,
+    });
+
+    let found = locate(&client, request).await?;
+    validate_manifest(&found.manifest)?;
+    let total = found.manifest.files.len();
+    emit(ReceiveEvent {
+        session_id: request.session_id,
+        state: ReceiveState::Receiving,
+        sender: Some(found.manifest.sender.clone()),
+        received: 0,
+        total,
+        file: None,
+    });
+
+    let mut saved = Vec::new();
+    if let Err(error) = download(&client, request, &found, emit, &mut saved).await {
+        if saved.is_empty() {
+            return Err(error);
+        }
+        return Err(AppError::transfer(format!(
+            "{error} {} dari {total} file sudah tersimpan.",
+            saved.len()
+        )));
+    }
+
+    let _ = client
+        .post(format!("{}/v1/done", found.base))
+        .header(TOKEN_HEADER, &request.code)
+        .timeout(PROBE_TIMEOUT)
+        .json(&DoneBody {
+            received: saved.len(),
+        })
+        .send()
+        .await;
+
+    emit(ReceiveEvent {
+        session_id: request.session_id,
+        state: ReceiveState::Completed,
+        sender: Some(found.manifest.sender.clone()),
+        received: saved.len(),
+        total,
+        file: None,
+    });
+
+    Ok(ReceiveResult {
+        sender: found.manifest.sender,
+        files: saved,
+    })
+}
+
+pub async fn receive(
+    request: ReceiveRequest,
+    emit: Emit<ReceiveEvent>,
+    mut cancel: watch::Receiver<bool>,
+) -> AppResult<ReceiveResult> {
+    tokio::select! {
+        result = run(&request, &emit) => result,
+        _ = cancel.wait_for(|cancelled| *cancelled) => Err(AppError::Cancelled),
+    }
+}

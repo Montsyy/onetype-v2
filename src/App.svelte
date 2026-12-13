@@ -1,22 +1,42 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { splitName, uniqueBaseName, type NoteEntry, type NoteKind } from "./lib/api/notes";
+  import {
+    splitName,
+    uniqueBaseName,
+    validateName,
+    type FolderEntry,
+    type NoteEntry,
+    type NoteKind,
+  } from "./lib/api/notes";
   import { errorMessage } from "./lib/errors";
-  import { isAndroid } from "./lib/platform";
+  import { isAndroid, onAndroidEvent } from "./lib/platform";
+  import { importer } from "./lib/stores/importer.svelte";
   import { FONT_SIZE_MAX, FONT_SIZE_MIN, settings, type ViewMode } from "./lib/stores/settings.svelte";
+  import { scanner } from "./lib/stores/scanner.svelte";
   import { themeState } from "./lib/stores/theme.svelte";
   import { toasts } from "./lib/stores/toast.svelte";
   import { workspace, type SaveState } from "./lib/stores/workspace.svelte";
   import AppearanceMenu from "./lib/components/AppearanceMenu.svelte";
   import Icon, { type IconName } from "./lib/components/Icon.svelte";
+  import MoveDialog from "./lib/components/MoveDialog.svelte";
+  import ReceiveDialog from "./lib/components/ReceiveDialog.svelte";
+  import ScanOverlay from "./lib/components/ScanOverlay.svelte";
+  import SendDialog from "./lib/components/SendDialog.svelte";
   import NameDialog from "./lib/components/NameDialog.svelte";
   import NoteView from "./lib/components/NoteView.svelte";
-  import Sidebar from "./lib/components/Sidebar.svelte";
+  import Sidebar, { type MoveTarget } from "./lib/components/Sidebar.svelte";
   import StorageSetup from "./lib/components/StorageSetup.svelte";
   import Toasts from "./lib/components/Toasts.svelte";
 
-  type NameDialogState = { mode: "create" } | { mode: "rename"; note: NoteEntry };
+  type DialogState =
+    | { type: "createNote"; folder: string }
+    | { type: "renameNote"; note: NoteEntry }
+    | { type: "createFolder"; parent: string }
+    | { type: "renameFolder"; folder: FolderEntry }
+    | { type: "move"; target: MoveTarget }
+    | { type: "send"; paths: string[] }
+    | { type: "receive" };
 
   let booting = $state(true);
   let showSetup = $state(false);
@@ -24,7 +44,7 @@
   let wide = $state(true);
   let splitCapable = $state(true);
   let sidebarOpen = $state(true);
-  let nameDialog = $state<NameDialogState | null>(null);
+  let dialog = $state<DialogState | null>(null);
   let lastRefresh = 0;
 
   const saveLabels: Record<SaveState, string> = {
@@ -60,9 +80,17 @@
     void settings.update("fontSize", Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, next)));
   }
 
-  const createSuggestion = $derived(
-    uniqueBaseName("Catatan baru", "md", workspace.notes.map((note) => note.name)),
-  );
+  function createSuggestion(folder: string): string {
+    return uniqueBaseName("Catatan baru", "md", workspace.namesIn(folder));
+  }
+
+  function folderSuggestion(parent: string): string {
+    const taken = new Set(workspace.folders.filter((f) => f.parent === parent).map((f) => f.name.toLowerCase()));
+    let candidate = "Folder baru";
+    let counter = 2;
+    while (taken.has(candidate.toLowerCase())) candidate = `Folder baru ${counter++}`;
+    return candidate;
+  }
 
   function refreshSoon() {
     const now = Date.now();
@@ -87,13 +115,20 @@
   }
 
   async function submitName(base: string, kind: NoteKind) {
-    if (!nameDialog) return;
-    if (nameDialog.mode === "create") {
-      await workspace.create(base, kind);
+    const current = dialog;
+    if (!current) return;
+    if (current.type === "createNote") {
+      await workspace.create(base, kind, current.folder);
       onNoteOpened();
-    } else {
-      const renamed = await workspace.rename(nameDialog.note, base, kind);
+    } else if (current.type === "renameNote") {
+      const renamed = await workspace.rename(current.note, base, kind);
       toasts.show(`Diganti menjadi "${renamed.name}"`, "success");
+    } else if (current.type === "createFolder") {
+      await workspace.createFolder(base, current.parent);
+      toasts.show(`Folder "${base.trim()}" dibuat.`, "success");
+    } else if (current.type === "renameFolder") {
+      await workspace.renameFolder(current.folder, base);
+      toasts.show(`Folder diganti menjadi "${base.trim()}"`, "success");
     }
   }
 
@@ -103,9 +138,12 @@
     if (key === "s") {
       event.preventDefault();
       void saveNow();
+    } else if (key === "n" && event.shiftKey) {
+      event.preventDefault();
+      dialog = { type: "createFolder", parent: workspace.currentFolder };
     } else if (key === "n") {
       event.preventDefault();
-      nameDialog = { mode: "create" };
+      dialog = { type: "createNote", folder: workspace.currentFolder };
     } else if (key === "e") {
       event.preventDefault();
       togglePreview();
@@ -120,6 +158,10 @@
       changeFontSize(null);
     }
   }
+
+  $effect(() => {
+    document.documentElement.classList.toggle("ot-scanning", scanner.active);
+  });
 
   onMount(() => {
     const disposeTheme = themeState.init();
@@ -136,11 +178,16 @@
     splitMedia.addEventListener("change", applySplit);
 
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") void workspace.flush();
-      else refreshSoon();
+      if (document.visibilityState === "hidden") {
+        void workspace.flush();
+      } else {
+        refreshSoon();
+        void importer.run();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", refreshSoon);
+    const offResume = onAndroidEvent("onetype:resume", () => void importer.run());
 
     let unlistenClose: (() => void) | undefined;
     if (!isAndroid) {
@@ -171,6 +218,7 @@
         sidebarOpen = wide || !workspace.active;
         booting = false;
       }
+      void importer.run();
     })();
 
     return () => {
@@ -179,6 +227,7 @@
       splitMedia.removeEventListener("change", applySplit);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", refreshSoon);
+      offResume();
       unlistenClose?.();
     };
   });
@@ -186,6 +235,7 @@
 
 <svelte:window {onkeydown} />
 
+<div class="contents {scanner.active ? 'invisible' : ''}">
 <div class="flex h-full flex-col">
   {#if booting}
     <div class="flex flex-1 items-center justify-center text-sm text-zinc-500">Memuat...</div>
@@ -197,6 +247,7 @@
         showSetup = false;
         setupError = null;
         sidebarOpen = wide || !workspace.active;
+        void importer.run();
       }}
       oncancel={workspace.dir ? () => (showSetup = false) : undefined}
     />
@@ -309,8 +360,13 @@
           class="absolute inset-y-0 left-0 z-20 w-[min(20rem,85vw)] border-r border-zinc-200 bg-zinc-50 md:static md:z-auto md:w-72 dark:border-zinc-800 dark:bg-zinc-900"
         >
           <Sidebar
-            oncreate={() => (nameDialog = { mode: "create" })}
-            onrename={(note) => (nameDialog = { mode: "rename", note })}
+            oncreate={(folder) => (dialog = { type: "createNote", folder })}
+            oncreatefolder={(parent) => (dialog = { type: "createFolder", parent })}
+            onrename={(note) => (dialog = { type: "renameNote", note })}
+            onrenamefolder={(folder) => (dialog = { type: "renameFolder", folder })}
+            onmove={(target) => (dialog = { type: "move", target })}
+            onsend={(paths) => (dialog = { type: "send", paths })}
+            onreceive={() => (dialog = { type: "receive" })}
             onopened={onNoteOpened}
             onchangefolder={openSetup}
           />
@@ -327,7 +383,7 @@
             <button
               type="button"
               class="flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700"
-              onclick={() => (nameDialog = { mode: "create" })}
+              onclick={() => (dialog = { type: "createNote", folder: workspace.currentFolder })}
             >
               <Icon name="plus" class="h-4 w-4" />
               File baru
@@ -339,16 +395,58 @@
   {/if}
 </div>
 
-{#if nameDialog}
-  {@const dialog = nameDialog}
+{#if dialog?.type === "createNote"}
   <NameDialog
-    title={dialog.mode === "create" ? "File baru" : "Ganti nama file"}
-    submitLabel={dialog.mode === "create" ? "Buat" : "Simpan"}
-    initialName={dialog.mode === "create" ? createSuggestion : splitName(dialog.note.name).base}
-    initialKind={dialog.mode === "create" ? "md" : dialog.note.kind}
+    title="File baru"
+    subtitle="Di {workspace.folderLabel(dialog.folder)}"
+    submitLabel="Buat"
+    initialName={createSuggestion(dialog.folder)}
     onsubmit={submitName}
-    onclose={() => (nameDialog = null)}
+    onclose={() => (dialog = null)}
   />
+{:else if dialog?.type === "renameNote"}
+  <NameDialog
+    title="Ganti nama file"
+    submitLabel="Simpan"
+    initialName={splitName(dialog.note.name).base}
+    initialKind={dialog.note.kind}
+    onsubmit={submitName}
+    onclose={() => (dialog = null)}
+  />
+{:else if dialog?.type === "createFolder"}
+  <NameDialog
+    title="Folder baru"
+    subtitle="Di {workspace.folderLabel(dialog.parent)}"
+    submitLabel="Buat folder"
+    nameLabel="Nama folder"
+    kindSelectable={false}
+    validator={(name) => validateName(name, "folder")}
+    initialName={folderSuggestion(dialog.parent)}
+    onsubmit={submitName}
+    onclose={() => (dialog = null)}
+  />
+{:else if dialog?.type === "renameFolder"}
+  <NameDialog
+    title="Ganti nama folder"
+    submitLabel="Simpan"
+    nameLabel="Nama folder"
+    kindSelectable={false}
+    validator={(name) => validateName(name, "folder")}
+    initialName={dialog.folder.name}
+    onsubmit={submitName}
+    onclose={() => (dialog = null)}
+  />
+{:else if dialog?.type === "move"}
+  <MoveDialog target={dialog.target} onclose={() => (dialog = null)} />
+{:else if dialog?.type === "send"}
+  <SendDialog initialPaths={dialog.paths} onclose={() => (dialog = null)} />
+{:else if dialog?.type === "receive"}
+  <ReceiveDialog initialFolder={workspace.currentFolder} onclose={() => (dialog = null)} onopened={onNoteOpened} />
 {/if}
 
 <Toasts />
+</div>
+
+{#if scanner.active}
+  <ScanOverlay />
+{/if}

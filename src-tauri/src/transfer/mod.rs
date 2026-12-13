@@ -1,0 +1,341 @@
+mod client;
+mod discovery;
+mod network;
+mod protocol;
+mod server;
+
+use std::collections::HashSet;
+use std::fs;
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use axum::body::Bytes;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::watch;
+
+use crate::error::{AppError, AppResult};
+use crate::storage::StorageState;
+use client::{ReceiveEvent, ReceiveRequest, ReceiveResult};
+use discovery::Advertiser;
+use protocol::{
+    normalize_code, sanitize_device_name, ManifestFile, MAX_FILES, MAX_FILE_SIZE, MAX_TOTAL_SIZE,
+};
+use server::{OutgoingFile, SendConfig, SendEvent, StopReason};
+
+pub(crate) use protocol::note_extension;
+
+const SEND_TTL: Duration = Duration::from_secs(10 * 60);
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(12);
+pub const SEND_EVENT: &str = "transfer:send";
+pub const RECEIVE_EVENT: &str = "transfer:receive";
+
+struct SendSlot {
+    id: u64,
+    stop: watch::Sender<Option<StopReason>>,
+}
+
+struct ReceiveSlot {
+    id: u64,
+    cancel: watch::Sender<bool>,
+}
+
+#[derive(Default)]
+pub struct TransferState {
+    send: Mutex<Option<SendSlot>>,
+    receive: Mutex<Option<ReceiveSlot>>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl TransferState {
+    fn stop_send(&self) {
+        if let Some(slot) = lock(&self.send).take() {
+            slot.stop.send_replace(Some(StopReason::Cancelled));
+        }
+    }
+
+    fn cancel_receive(&self) {
+        if let Some(slot) = lock(&self.receive).take() {
+            slot.cancel.send_replace(true);
+        }
+    }
+
+    fn clear_send(&self, id: u64) {
+        let mut slot = lock(&self.send);
+        if slot.as_ref().is_some_and(|s| s.id == id) {
+            *slot = None;
+        }
+    }
+
+    fn clear_receive(&self, id: u64) {
+        let mut slot = lock(&self.receive);
+        if slot.as_ref().is_some_and(|s| s.id == id) {
+            *slot = None;
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendInfo {
+    session_id: u64,
+    code: String,
+    port: u16,
+    ip: String,
+    ips: Vec<String>,
+    device: String,
+    expires_at: u64,
+    files: Vec<ManifestFile>,
+}
+
+fn now_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default()
+}
+
+fn default_device_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "OneType".to_string())
+}
+
+fn active_dir(storage: &StorageState) -> AppResult<PathBuf> {
+    storage
+        .current()
+        .ok_or_else(|| AppError::invalid("Folder penyimpanan belum dipilih."))
+}
+
+fn target_dir(root: &Path, folder: Option<&str>) -> AppResult<PathBuf> {
+    let mut target = root.to_path_buf();
+    for part in folder
+        .unwrap_or_default()
+        .split('/')
+        .filter(|p| !p.is_empty())
+    {
+        if matches!(part, "." | "..") || part.contains(['\\', ':']) || part.starts_with('.') {
+            return Err(AppError::invalid("Folder tujuan tidak valid."));
+        }
+        target.push(part);
+    }
+    let canonical_root = fs::canonicalize(root)?;
+    let canonical = fs::canonicalize(&target)
+        .map_err(|_| AppError::invalid("Folder tujuan tidak ditemukan."))?;
+    if !canonical.starts_with(&canonical_root) || !canonical.is_dir() {
+        return Err(AppError::invalid("Folder tujuan tidak valid."));
+    }
+    Ok(target)
+}
+
+fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
+    if paths.is_empty() {
+        return Err(AppError::invalid("Pilih minimal satu file untuk dikirim."));
+    }
+    if paths.len() > MAX_FILES {
+        return Err(AppError::invalid(format!(
+            "Maksimal {MAX_FILES} file dalam sekali kirim."
+        )));
+    }
+    let root = fs::canonicalize(dir)?;
+    let mut seen = HashSet::new();
+    let mut total = 0u64;
+    let mut files = Vec::new();
+    for raw in paths {
+        let path = fs::canonicalize(raw)?;
+        if !path.starts_with(&root) || path == root {
+            return Err(AppError::invalid(
+                "Hanya file di folder penyimpanan aktif yang bisa dikirim.",
+            ));
+        }
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if note_extension(&name).is_none() {
+            return Err(AppError::invalid(
+                "Hanya file .md dan .txt yang bisa dikirim.",
+            ));
+        }
+        let meta = fs::metadata(&path)?;
+        if !meta.is_file() {
+            return Err(AppError::invalid(format!("\"{name}\" bukan file.")));
+        }
+        if meta.len() > MAX_FILE_SIZE {
+            return Err(AppError::invalid(format!(
+                "\"{name}\" melebihi batas 10 MB per file."
+            )));
+        }
+        total += meta.len();
+        if total > MAX_TOTAL_SIZE {
+            return Err(AppError::invalid("Total ukuran file melebihi batas 50 MB."));
+        }
+        let folder = path
+            .parent()
+            .and_then(|parent| parent.strip_prefix(&root).ok())
+            .map(|relative| {
+                relative
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            })
+            .unwrap_or_default();
+        files.push(OutgoingFile {
+            name,
+            folder,
+            data: Bytes::from(fs::read(&path)?),
+        });
+    }
+    Ok(files)
+}
+
+#[tauri::command]
+pub async fn transfer_start_send(
+    app: AppHandle,
+    state: State<'_, TransferState>,
+    storage: State<'_, StorageState>,
+    paths: Vec<String>,
+    device_name: Option<String>,
+) -> AppResult<SendInfo> {
+    let dir = active_dir(&storage)?;
+    let files = tauri::async_runtime::spawn_blocking(move || load_outgoing(&dir, &paths))
+        .await
+        .map_err(|_| AppError::transfer("Gagal membaca file yang akan dikirim."))??;
+
+    let ips: Vec<Ipv4Addr> = network::local_addrs().into_iter().map(|a| a.ip).collect();
+    let Some(primary) = ips.first().copied() else {
+        return Err(AppError::transfer(
+            "Perangkat belum terhubung ke jaringan lokal. Sambungkan ke Wi-Fi atau aktifkan hotspot.",
+        ));
+    };
+
+    state.stop_send();
+
+    let session_id = rand::random::<u64>() >> 11;
+    let code = protocol::generate_code();
+    let device = sanitize_device_name(&device_name.unwrap_or_else(default_device_name));
+    let manifest_files: Vec<ManifestFile> = files
+        .iter()
+        .enumerate()
+        .map(|(id, file)| ManifestFile {
+            id,
+            name: file.name.clone(),
+            folder: file.folder.clone(),
+            size: file.data.len() as u64,
+        })
+        .collect();
+
+    let emitter = app.clone();
+    let running = server::start(
+        SendConfig {
+            session_id,
+            token: code.clone(),
+            device: device.clone(),
+            files,
+            ttl: SEND_TTL,
+        },
+        Arc::new(move |event: SendEvent| {
+            let _ = emitter.emit(SEND_EVENT, event);
+        }),
+    )
+    .await?;
+
+    let advertiser = Advertiser::start(session_id, running.port, &device, &ips).await;
+    *lock(&state.send) = Some(SendSlot {
+        id: session_id,
+        stop: running.stop.clone(),
+    });
+
+    let handle = app.clone();
+    let done = running.done;
+    tauri::async_runtime::spawn(async move {
+        let _ = done.await;
+        advertiser.stop();
+        handle.state::<TransferState>().clear_send(session_id);
+    });
+
+    Ok(SendInfo {
+        session_id,
+        code,
+        port: running.port,
+        ip: primary.to_string(),
+        ips: ips.iter().map(ToString::to_string).collect(),
+        device,
+        expires_at: now_millis() + SEND_TTL.as_millis() as u64,
+        files: manifest_files,
+    })
+}
+
+#[tauri::command]
+pub fn transfer_stop_send(state: State<'_, TransferState>) {
+    state.stop_send();
+}
+
+#[tauri::command]
+pub async fn transfer_receive(
+    app: AppHandle,
+    state: State<'_, TransferState>,
+    storage: State<'_, StorageState>,
+    code: String,
+    hosts: Option<Vec<String>>,
+    port: Option<u16>,
+    folder: Option<String>,
+) -> AppResult<ReceiveResult> {
+    let dir = target_dir(&active_dir(&storage)?, folder.as_deref())?;
+    let code = normalize_code(&code)
+        .ok_or_else(|| AppError::invalid("Kode harus berupa 6 digit angka."))?;
+    let local = network::local_addrs();
+    let mut hosts: Vec<Ipv4Addr> = hosts
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|host| host.trim().parse::<Ipv4Addr>().ok())
+        .filter(|ip| network::is_local_peer((*ip).into(), &local))
+        .collect();
+    hosts.dedup();
+
+    state.cancel_receive();
+    let session_id = rand::random::<u64>() >> 11;
+    let (cancel, cancel_rx) = watch::channel(false);
+    *lock(&state.receive) = Some(ReceiveSlot {
+        id: session_id,
+        cancel,
+    });
+
+    let emitter = app.clone();
+    let result = client::receive(
+        ReceiveRequest {
+            session_id,
+            dir,
+            code,
+            hosts,
+            port: port.filter(|p| *p != 0),
+            discovery: true,
+            search_timeout: SEARCH_TIMEOUT,
+        },
+        Arc::new(move |event: ReceiveEvent| {
+            let _ = emitter.emit(RECEIVE_EVENT, event);
+        }),
+        cancel_rx,
+    )
+    .await;
+
+    state.clear_receive(session_id);
+    result
+}
+
+#[tauri::command]
+pub fn transfer_cancel_receive(state: State<'_, TransferState>) {
+    state.cancel_receive();
+}
+
+#[cfg(test)]
+mod tests;

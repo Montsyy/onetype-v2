@@ -6,6 +6,8 @@
     type EditorFont,
     type ThemePreference,
   } from "../stores/settings.svelte";
+  import { canImportDownloads } from "../api/importer";
+  import { importer } from "../stores/importer.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
 
   let open = $state(false);
@@ -137,6 +139,29 @@
           onchange={(event) => settings.update("lineNumbers", event.currentTarget.checked)}
         />
       </label>
+
+      {#if canImportDownloads}
+        <div class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <label class="flex cursor-pointer items-start justify-between gap-3">
+            <span>
+              <span class="block text-sm">Auto-Import Download</span>
+              <span class="block text-xs text-zinc-500">
+                Pindahkan file .md dari folder Download ke folder aktif saat aplikasi dibuka.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 shrink-0 accent-sky-600"
+              checked={settings.autoImportDownloads}
+              onchange={(event) => {
+                const enabled = event.currentTarget.checked;
+                void settings.update("autoImportDownloads", enabled, true);
+                if (enabled) void importer.run(true);
+              }}
+            />
+          </label>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>

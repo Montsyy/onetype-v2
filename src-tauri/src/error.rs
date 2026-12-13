@@ -10,11 +10,19 @@ pub enum AppError {
     Tauri(#[from] tauri::Error),
     #[error("{0}")]
     Invalid(String),
+    #[error("{0}")]
+    Transfer(String),
+    #[error("Dibatalkan")]
+    Cancelled,
 }
 
 impl AppError {
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::Invalid(message.into())
+    }
+
+    pub fn transfer(message: impl Into<String>) -> Self {
+        Self::Transfer(message.into())
     }
 
     fn kind(&self) -> &'static str {
@@ -27,6 +35,8 @@ impl AppError {
             },
             Self::Tauri(_) => "internal",
             Self::Invalid(_) => "invalid",
+            Self::Transfer(_) => "transfer",
+            Self::Cancelled => "cancelled",
         }
     }
 }

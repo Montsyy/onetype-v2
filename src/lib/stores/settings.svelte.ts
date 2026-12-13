@@ -14,6 +14,8 @@ export interface SettingsData {
   fontSize: number;
   editorFont: EditorFont;
   lineNumbers: boolean;
+  expandedFolders: string[];
+  autoImportDownloads: boolean;
 }
 
 export const FONT_SIZE_MIN = 12;
@@ -28,6 +30,8 @@ const DEFAULTS: SettingsData = {
   fontSize: 16,
   editorFont: "mono",
   lineNumbers: false,
+  expandedFolders: [],
+  autoImportDownloads: true,
 };
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -46,6 +50,8 @@ class Settings {
   fontSize = $state(DEFAULTS.fontSize);
   editorFont = $state<EditorFont>(DEFAULTS.editorFont);
   lineNumbers = $state(DEFAULTS.lineNumbers);
+  expandedFolders = $state<string[]>([]);
+  autoImportDownloads = $state(DEFAULTS.autoImportDownloads);
 
   async load(): Promise<void> {
     const entries = await Promise.all(
@@ -61,6 +67,10 @@ class Settings {
     this.theme = oneOf(raw.theme, ["system", "light", "dark"], DEFAULTS.theme);
     this.editorFont = oneOf(raw.editorFont, ["mono", "sans"], DEFAULTS.editorFont);
     this.lineNumbers = raw.lineNumbers === true;
+    this.expandedFolders = Array.isArray(raw.expandedFolders)
+      ? raw.expandedFolders.filter((item): item is string => typeof item === "string")
+      : [];
+    this.autoImportDownloads = raw.autoImportDownloads !== false;
     const size = Number(raw.fontSize);
     this.fontSize = Number.isFinite(size)
       ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))

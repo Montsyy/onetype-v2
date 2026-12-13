@@ -8,6 +8,10 @@
     submitLabel,
     initialName = "",
     initialKind = "md",
+    kindSelectable = true,
+    nameLabel = "Nama file",
+    subtitle,
+    validator = validateBaseName,
     onsubmit,
     onclose,
   }: {
@@ -15,6 +19,10 @@
     submitLabel: string;
     initialName?: string;
     initialKind?: NoteKind;
+    kindSelectable?: boolean;
+    nameLabel?: string;
+    subtitle?: string;
+    validator?: (name: string) => string | null;
     onsubmit: (base: string, kind: NoteKind) => Promise<void>;
     onclose: () => void;
   } = $props();
@@ -26,7 +34,7 @@
   let touched = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
-  const validation = $derived(validateBaseName(name));
+  const validation = $derived(validator(name));
   const shownError = $derived(serverError ?? (touched ? validation : null));
 
   $effect(() => {
@@ -65,9 +73,12 @@
     onsubmit={submit}
     aria-labelledby="name-dialog-title"
   >
-    <h2 id="name-dialog-title" class="mb-4 text-base font-semibold">{title}</h2>
+    <h2 id="name-dialog-title" class="text-base font-semibold {subtitle ? '' : 'mb-4'}">{title}</h2>
+    {#if subtitle}
+      <p class="mt-0.5 mb-4 truncate text-xs text-zinc-500">{subtitle}</p>
+    {/if}
 
-    <label class="mb-1 block text-xs font-medium text-zinc-500" for="note-name">Nama file</label>
+    <label class="mb-1 block text-xs font-medium text-zinc-500" for="note-name">{nameLabel}</label>
     <div class="flex items-stretch overflow-hidden rounded-lg border border-zinc-300 focus-within:border-sky-500 dark:border-zinc-700">
       <input
         id="note-name"
@@ -83,9 +94,12 @@
         spellcheck="false"
         disabled={busy}
       />
-      <span class="flex items-center bg-zinc-100 px-3 text-sm text-zinc-500 dark:bg-zinc-800">.{kind}</span>
+      {#if kindSelectable}
+        <span class="flex items-center bg-zinc-100 px-3 text-sm text-zinc-500 dark:bg-zinc-800">.{kind}</span>
+      {/if}
     </div>
 
+    {#if kindSelectable}
     <div class="mt-3 flex gap-2" role="radiogroup" aria-label="Jenis file">
       {#each NOTE_KINDS as option (option)}
         <button
@@ -105,6 +119,7 @@
         </button>
       {/each}
     </div>
+    {/if}
 
     {#if shownError}
       <p class="mt-3 text-sm text-red-600 dark:text-red-400">{shownError}</p>

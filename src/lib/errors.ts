@@ -5,6 +5,8 @@ export type AppErrorKind =
   | "invalid"
   | "io"
   | "internal"
+  | "transfer"
+  | "cancelled"
   | "unknown";
 
 export interface AppError {
