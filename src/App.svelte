@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { runBackupExport, runBackupImport } from "./lib/backupFlow";
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import {
@@ -88,6 +89,8 @@
 
   const libraryLinks = $derived<LibraryLink[]>([
     { icon: "trash", label: t("trash.open"), testid: "open-trash", run: () => (dialog = { type: "trash" }) },
+    { icon: "archive", label: t("backup.export"), testid: "backup-export", run: () => void runBackupExport() },
+    { icon: "download", label: t("backup.import"), testid: "backup-import", run: () => void runBackupImport() },
   ]);
 
   const isMarkdown = $derived(workspace.active?.kind === "md");

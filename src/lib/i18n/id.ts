@@ -419,6 +419,21 @@ export const id = {
   "images.saved": "{count} gambar disimpan ke folder assets.",
   "images.filter": "Gambar",
   "images.dropHere": "Lepaskan untuk menyisipkan gambar",
+  "backup.export": "Ekspor cadangan (ZIP)",
+  "backup.import": "Impor cadangan (ZIP)",
+  "backup.saveFirst": "Simpan catatan yang terbuka dulu.",
+  "backup.exporting": "Menyiapkan cadangan…",
+  "backup.exported": "Cadangan disimpan: {name}",
+  "backup.exportFailed": "Cadangan gagal dibuat: {error}",
+  "backup.importTitle": "Impor cadangan?",
+  "backup.importMessage": "Isi cadangan akan ditambahkan ke {folder}. File yang sudah ada tidak ditimpa; versi yang berbeda disimpan dengan nama baru.",
+  "backup.importConfirm": "Impor",
+  "backup.imported": "Cadangan diimpor: {details}.",
+  "backup.importFailed": "Cadangan gagal diimpor: {error}",
+  "backup.added": "{count} file baru",
+  "backup.renamed": "{count} disimpan dengan nama baru",
+  "backup.identical": "{count} sudah sama",
+  "backup.skipped": "{count} dilewati",
 };
 
 export type Messages = typeof id;

@@ -1,3 +1,4 @@
+mod backup;
 mod error;
 mod history;
 mod i18n;
@@ -71,7 +72,9 @@ pub fn run() {
             search::notes_search,
             links::links_update,
             images::image_save,
-            images::image_import
+            images::image_import,
+            backup::backup_export,
+            backup::backup_import
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");
