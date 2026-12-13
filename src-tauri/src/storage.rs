@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_fs::FsExt;
 
 use crate::error::{AppError, AppResult};
+use crate::i18n::pick;
 use crate::transfer::note_extension;
 
 const SCAN_MAX_DEPTH: usize = 8;
@@ -167,16 +168,25 @@ fn probe_writable(dir: &Path) -> AppResult<()> {
 pub fn activate(app: &AppHandle, raw: &str) -> AppResult<StorageDir> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(AppError::invalid("Path folder kosong"));
+        return Err(AppError::invalid(pick(
+            "Path folder kosong.",
+            "The folder path is empty.",
+        )));
     }
     let dir = PathBuf::from(trimmed);
     if !dir.is_absolute() {
-        return Err(AppError::invalid("Path folder harus absolut"));
+        return Err(AppError::invalid(pick(
+            "Path folder harus absolut.",
+            "The folder path must be absolute.",
+        )));
     }
 
     fs::create_dir_all(&dir)?;
     if !fs::metadata(&dir)?.is_dir() {
-        return Err(AppError::invalid("Path yang dipilih bukan folder"));
+        return Err(AppError::invalid(pick(
+            "Path yang dipilih bukan folder.",
+            "The selected path is not a folder.",
+        )));
     }
     probe_writable(&dir)?;
 
@@ -196,12 +206,20 @@ pub fn activate(app: &AppHandle, raw: &str) -> AppResult<StorageDir> {
 
 #[tauri::command]
 pub async fn storage_scan(state: State<'_, StorageState>) -> AppResult<ScanResult> {
-    let root = state
-        .current()
-        .ok_or_else(|| AppError::invalid("Folder penyimpanan belum dipilih."))?;
+    let root = state.current().ok_or_else(|| {
+        AppError::invalid(pick(
+            "Folder penyimpanan belum dipilih.",
+            "No storage folder has been chosen yet.",
+        ))
+    })?;
     tauri::async_runtime::spawn_blocking(move || scan(&root))
         .await
-        .map_err(|_| AppError::invalid("Gagal memindai folder penyimpanan."))?
+        .map_err(|_| {
+            AppError::invalid(pick(
+                "Gagal memindai folder penyimpanan.",
+                "Failed to scan the storage folder.",
+            ))
+        })?
 }
 
 #[tauri::command]

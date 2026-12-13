@@ -1,3 +1,5 @@
+import { t } from "./i18n/i18n.svelte";
+
 export type AppErrorKind =
   | "permission"
   | "notFound"
@@ -26,19 +28,19 @@ export class UserError extends Error {
 function classify(raw: string): AppError {
   const text = raw.toLowerCase();
   if (text.includes("forbidden path") || text.includes("not allowed")) {
-    return { kind: "permission", message: "Akses ke lokasi ini belum diizinkan. Pilih ulang folder penyimpanan." };
+    return { kind: "permission", message: t("error.forbidden") };
   }
   if (text.includes("os error 13") || text.includes("permission denied") || text.includes("os error 5")) {
-    return { kind: "permission", message: "Izin akses ditolak oleh sistem." };
+    return { kind: "permission", message: t("error.permission") };
   }
   if (text.includes("os error 2") || text.includes("os error 3") || text.includes("not found")) {
-    return { kind: "notFound", message: "File atau folder tidak ditemukan." };
+    return { kind: "notFound", message: t("error.notFound") };
   }
   if (text.includes("os error 17") || text.includes("os error 80") || text.includes("already exists")) {
-    return { kind: "exists", message: "File dengan nama itu sudah ada." };
+    return { kind: "exists", message: t("error.exists") };
   }
   if (text.includes("os error 28") || text.includes("os error 112") || text.includes("no space")) {
-    return { kind: "io", message: "Ruang penyimpanan penuh." };
+    return { kind: "io", message: t("error.noSpace") };
   }
   return { kind: "unknown", message: raw };
 }

@@ -5,6 +5,7 @@ import { classHighlighter, highlightCode } from "@lezer/highlight";
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { joinPath } from "../api/notes";
+import { t } from "../i18n/i18n.svelte";
 
 const marked = new Marked({ gfm: true, breaks: false });
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -37,7 +38,7 @@ function imagePlaceholder(label: string): HTMLSpanElement {
 function resolveImages(root: ParentNode, dir: string | null): void {
   root.querySelectorAll("img").forEach((img) => {
     const src = img.getAttribute("src") ?? "";
-    const label = img.alt || src || "tanpa sumber";
+    const label = img.alt || src || t("preview.noSource");
     if (dir && src && !SCHEME.test(src) && !src.startsWith("/") && !src.startsWith("\\")) {
       let relative = src;
       try {
@@ -45,14 +46,14 @@ function resolveImages(root: ParentNode, dir: string | null): void {
       } catch {
         relative = src;
       }
-      img.addEventListener("error", () => img.replaceWith(imagePlaceholder(`Gambar tidak ditemukan: ${label}`)), {
+      img.addEventListener("error", () => img.replaceWith(imagePlaceholder(t("preview.imageMissing", { label }))), {
         once: true,
       });
       img.src = convertFileSrc(joinPath(dir, relative.replace(/^\.\//, "")));
       img.loading = "lazy";
       return;
     }
-    img.replaceWith(imagePlaceholder(`Gambar tidak dimuat: ${label}`));
+    img.replaceWith(imagePlaceholder(t("preview.imageBlocked", { label })));
   });
 }
 

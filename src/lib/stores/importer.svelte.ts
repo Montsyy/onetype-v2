@@ -1,5 +1,6 @@
 import { canImportDownloads, importFromDownloads } from "../api/importer";
 import { errorMessage } from "../errors";
+import { t } from "../i18n/i18n.svelte";
 import { androidBridge, hasAllFilesAccess } from "../platform";
 import { settings } from "./settings.svelte";
 import { toasts } from "./toast.svelte";
@@ -20,7 +21,7 @@ class DownloadImporter {
     }
     if (!hasAllFilesAccess()) {
       if (manual) {
-        toasts.show("Izinkan akses semua file agar OneType bisa membaca folder Download.", "error", 6000);
+        toasts.show(t("import.needAccess"), "error", 6000);
         androidBridge()?.requestAllFilesAccess();
       }
       return [];
@@ -32,11 +33,11 @@ class DownloadImporter {
       if (files.length > 0) {
         await workspace.refresh();
         toasts.show(
-          files.length === 1 ? `1 file .md baru diimpor: ${files[0]}` : `${files.length} file .md baru diimpor`,
+          files.length === 1 ? t("import.one", { name: files[0] }) : t("import.many", { count: files.length }),
           "success",
         );
       } else if (manual) {
-        toasts.show("Tidak ada file .md baru di folder Download.");
+        toasts.show(t("import.none"));
       }
       return files;
     } catch (error) {

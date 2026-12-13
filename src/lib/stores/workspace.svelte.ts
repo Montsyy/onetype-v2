@@ -20,6 +20,7 @@ import {
 } from "../api/notes";
 import { activateStorage, type StorageDir } from "../api/storage";
 import { errorMessage, UserError } from "../errors";
+import { t } from "../i18n/i18n.svelte";
 import { settings } from "./settings.svelte";
 import { toasts } from "./toast.svelte";
 
@@ -112,7 +113,7 @@ class Workspace {
   #knownModified = 0;
 
   async activate(path: string, restoreLast = false): Promise<void> {
-    if (!(await this.flush())) throw new UserError("Perubahan belum tersimpan. Coba simpan ulang sebelum mengganti folder.");
+    if (!(await this.flush())) throw new UserError(t("ws.unsavedBeforeSwitch"));
     const info = await activateStorage(path);
     const changed = this.dir?.path !== info.path;
     this.dir = info;
@@ -137,7 +138,7 @@ class Workspace {
       this.notes = result.notes;
       this.folders = result.folders;
       if (result.truncated && !this.truncated) {
-        toasts.show("Folder terlalu besar. Sebagian subfolder tidak ditampilkan.", "error", 6000);
+        toasts.show(t("ws.tooLarge"), "error", 6000);
       }
       this.truncated = result.truncated;
       if (this.currentFolder && !this.folders.some((folder) => folder.rel === this.currentFolder)) {
@@ -157,7 +158,7 @@ class Workspace {
     const current = list.find((note) => note.path === active.path);
     if (!current) {
       this.#closeActive();
-      toasts.show(`"${active.name}" sudah tidak ada di folder.`);
+      toasts.show(t("ws.missing", { name: active.name }));
       return;
     }
     if (current.modified > this.#knownModified + 1) {
@@ -165,14 +166,14 @@ class Workspace {
       this.active = current;
       this.#knownModified = current.modified;
       this.docVersion++;
-      toasts.show(`"${current.name}" dimuat ulang karena diubah dari luar.`);
+      toasts.show(t("ws.reloaded", { name: current.name }));
     }
   }
 
   async open(note: NoteEntry): Promise<boolean> {
     if (this.active?.path === note.path) return true;
     if (!(await this.flush())) {
-      toasts.show("Gagal menyimpan file saat ini. File lain belum dibuka.", "error");
+      toasts.show(t("ws.openBlocked"), "error");
       return false;
     }
     try {
@@ -215,15 +216,15 @@ class Workspace {
   }
 
   folderPath(rel: string): string {
-    if (!this.dir) throw new UserError("Folder penyimpanan belum dipilih.");
+    if (!this.dir) throw new UserError(t("ws.noStorage"));
     if (!rel) return this.dir.path;
     const folder = this.folders.find((item) => item.rel === rel);
-    if (!folder) throw new UserError("Folder tidak ditemukan. Muat ulang daftar file.", "notFound");
+    if (!folder) throw new UserError(t("ws.folderNotFound"), "notFound");
     return folder.path;
   }
 
   folderLabel(rel: string): string {
-    return rel ? rel.split("/").join(" / ") : (this.dir?.name ?? "Folder utama");
+    return rel ? rel.split("/").join(" / ") : (this.dir?.name ?? t("ws.rootLabel"));
   }
 
   namesIn(rel: string): string[] {
@@ -249,10 +250,15 @@ class Workspace {
     await settings.update("expandedFolders", [...next]);
   }
 
+  async reveal(rel: string): Promise<void> {
+    if (rel) await this.setExpanded(rel, true);
+    else if (settings.rootNotesCollapsed) await settings.update("rootNotesCollapsed", false);
+  }
+
   async create(base: string, kind: NoteKind, folder = this.currentFolder): Promise<NoteEntry> {
     const note = await createNote(this.folderPath(folder), folder, base, kind);
     this.notes = [...this.notes.filter((item) => item.path !== note.path), note];
-    if (folder) await this.setExpanded(folder, true);
+    await this.reveal(folder);
     await this.open(note);
     return note;
   }
@@ -274,7 +280,7 @@ class Workspace {
 
   async #prepareFolderChange(path: string): Promise<void> {
     if (this.active && isInside(this.active.path, path) && !(await this.flush())) {
-      throw new UserError("Perubahan gagal disimpan. Coba lagi setelah file tersimpan.");
+      throw new UserError(t("ws.saveBeforeFolderChange"));
     }
   }
 
@@ -301,7 +307,7 @@ class Workspace {
 
   async moveFolder(folder: FolderEntry, target: string): Promise<string> {
     if (isRelInside(target, folder.rel) && target !== "") {
-      throw new UserError("Folder tidak bisa dipindahkan ke dalam dirinya sendiri.");
+      throw new UserError(t("ws.moveIntoSelf"));
     }
     if (target === folder.parent) return folder.rel;
     await this.#prepareFolderChange(folder.path);
@@ -335,20 +341,20 @@ class Workspace {
   async moveNote(note: NoteEntry, target: string): Promise<NoteEntry> {
     if (target === note.folder) return note;
     const isActive = this.active?.path === note.path;
-    if (isActive && !(await this.flush())) throw new UserError("Perubahan gagal disimpan, file tidak dipindahkan.");
+    if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeMove"));
     const moved = await moveNote(note, this.folderPath(target), target);
     this.notes = this.notes.map((item) => (item.path === note.path ? moved : item));
     if (isActive) {
       this.active = moved;
       await settings.update("lastOpenedFile", moved.path);
     }
-    if (target) await this.setExpanded(target, true);
+    await this.reveal(target);
     return moved;
   }
 
   async rename(note: NoteEntry, base: string, kind: NoteKind): Promise<NoteEntry> {
     const isActive = this.active?.path === note.path;
-    if (isActive && !(await this.flush())) throw new UserError("Perubahan gagal disimpan, rename dibatalkan.");
+    if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeRename"));
     const renamed = await renameNote(note, base, kind);
     this.notes = this.notes.map((item) => (item.path === note.path ? renamed : item));
     if (isActive) {

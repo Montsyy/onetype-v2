@@ -56,7 +56,12 @@ onetype-v2/
 │   └── lib/
 │       ├── platform.ts             deteksi Android + bridge Kotlin (OneTypeAndroid)
 │       ├── errors.ts               normalisasi error Rust/plugin ke pesan ramah
-│       ├── format.ts               waktu relatif & ukuran file
+│       ├── format.ts               waktu relatif & ukuran file (mengikuti bahasa aktif)
+│       ├── motion.ts               transisi Svelte & View Transitions yang mengikuti pengaturan Animasi
+│       ├── i18n/
+│       │   ├── i18n.svelte.ts      t(), plural {n:satu|banyak}, sinkron bahasa ke Rust (app_set_locale)
+│       │   ├── id.ts               teks Bahasa Indonesia (sumber kunci)
+│       │   └── en.ts               teks English (US), tipe dipaksa sama dengan id.ts
 │       ├── api/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
@@ -66,6 +71,7 @@ onetype-v2/
 │       │   └── importer.ts         import_md_from_downloads
 │       ├── editor/
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
+│       │   ├── search.svelte.ts    panel pencarian kustom (SearchPanel.svelte) di sistem panel CodeMirror
 │       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
 │       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan
 │       ├── stores/
@@ -78,7 +84,8 @@ onetype-v2/
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
 │                                   SendDialog, ReceiveDialog, ScanOverlay, ConfirmDialog, NoteView,
-│                                   EditorPane, PreviewPane, AppearanceMenu, Toasts, Icon
+│                                   EditorPane, PreviewPane, SearchPanel, SettingsMenu, Segmented,
+│                                   Toggle, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
@@ -92,6 +99,7 @@ onetype-v2/
         ├── main.rs
         ├── lib.rs                  registrasi plugin, state, command
         ├── error.rs                AppError {kind, message} untuk frontend
+        ├── i18n.rs                 bahasa pesan error (app_set_locale, pick, tr!)
         ├── storage.rs              storage_activate, storage_scan, StorageState
         ├── import.rs               import_md_from_downloads (Android) + no-op desktop
         └── transfer/

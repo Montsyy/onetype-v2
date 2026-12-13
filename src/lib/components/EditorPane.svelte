@@ -2,6 +2,9 @@
   import { untrack } from "svelte";
   import { NoteEditor } from "../editor/codemirror";
   import { runFormat, type FormatAction } from "../editor/commands";
+  import { clearSearchTarget, setSearchTarget } from "../editor/search.svelte";
+  import { t, type MessageKey } from "../i18n/i18n.svelte";
+  import { animateIn } from "../motion";
   import { settings } from "../stores/settings.svelte";
   import { themeState } from "../stores/theme.svelte";
   import { workspace } from "../stores/workspace.svelte";
@@ -9,27 +12,27 @@
 
   let { onscroll }: { onscroll?: (ratio: number) => void } = $props();
 
-  type ToolbarItem = { action: FormatAction; icon: IconName; label: string } | "divider";
+  type ToolbarItem = { action: FormatAction; icon: IconName; label: MessageKey } | "divider";
 
   const markdownTools: ToolbarItem[] = [
-    { action: "heading", icon: "heading", label: "Judul" },
-    { action: "bold", icon: "bold", label: "Tebal (Ctrl+B)" },
-    { action: "italic", icon: "italic", label: "Miring (Ctrl+I)" },
-    { action: "strike", icon: "strike", label: "Coret" },
-    { action: "code", icon: "code", label: "Kode" },
-    { action: "link", icon: "link", label: "Tautan (Ctrl+K)" },
+    { action: "heading", icon: "heading", label: "toolbar.heading" },
+    { action: "bold", icon: "bold", label: "toolbar.bold" },
+    { action: "italic", icon: "italic", label: "toolbar.italic" },
+    { action: "strike", icon: "strike", label: "toolbar.strike" },
+    { action: "code", icon: "code", label: "toolbar.code" },
+    { action: "link", icon: "link", label: "toolbar.link" },
     "divider",
-    { action: "bullet", icon: "list", label: "Daftar" },
-    { action: "ordered", icon: "ordered", label: "Daftar bernomor" },
-    { action: "task", icon: "task", label: "Checklist" },
-    { action: "quote", icon: "quote", label: "Kutipan" },
+    { action: "bullet", icon: "list", label: "toolbar.bullet" },
+    { action: "ordered", icon: "ordered", label: "toolbar.ordered" },
+    { action: "task", icon: "task", label: "toolbar.task" },
+    { action: "quote", icon: "quote", label: "toolbar.quote" },
     "divider",
   ];
 
   const commonTools: ToolbarItem[] = [
-    { action: "undo", icon: "undo", label: "Urungkan (Ctrl+Z)" },
-    { action: "redo", icon: "redo", label: "Ulangi (Ctrl+Y)" },
-    { action: "search", icon: "search", label: "Cari & ganti (Ctrl+F)" },
+    { action: "undo", icon: "undo", label: "toolbar.undo" },
+    { action: "redo", icon: "redo", label: "toolbar.redo" },
+    { action: "search", icon: "search", label: "toolbar.search" },
   ];
 
   let host: HTMLDivElement;
@@ -42,27 +45,30 @@
   const tools = $derived(kind === "md" ? [...markdownTools, ...commonTools] : commonTools);
   const words = $derived(workspace.content.match(/\S+/g)?.length ?? 0);
   const characters = $derived(workspace.content.length);
+  const phrases = $derived({ placeholder: t("editor.placeholder"), label: t("editor.label") });
 
   $effect(() => {
-    const instance = new NoteEditor(
-      host,
-      untrack(() => workspace.content),
-      {
-        kind: untrack(() => kind),
-        dark: untrack(() => themeState.dark),
-        lineNumbers: untrack(() => settings.lineNumbers),
-      },
-      {
-        onChange: (text) => workspace.update(text),
-        onCursor: (l, c) => {
-          line = l;
-          column = c;
-        },
-        onScroll: (ratio) => onscroll?.(ratio),
-      },
+    const target = host;
+    const instance = untrack(
+      () =>
+        new NoteEditor(
+          target,
+          workspace.content,
+          { kind, dark: themeState.dark, lineNumbers: settings.lineNumbers, phrases },
+          {
+            onChange: (text) => workspace.update(text),
+            onCursor: (l, c) => {
+              line = l;
+              column = c;
+            },
+            onScroll: (ratio) => onscroll?.(ratio),
+          },
+        ),
     );
     editor = instance;
+    setSearchTarget(instance.view);
     return () => {
+      clearSearchTarget(instance.view);
       instance.destroy();
       editor = null;
     };
@@ -72,15 +78,18 @@
     const version = workspace.docVersion;
     if (!editor || version === loadedVersion) return;
     loadedVersion = version;
-    editor.load(
-      untrack(() => workspace.content),
-      untrack(() => kind),
-    );
+    const current = editor;
+    untrack(() => current.load(workspace.content, kind));
+    animateIn(host, [
+      { opacity: 0, transform: "translateY(6px)" },
+      { opacity: 1, transform: "none" },
+    ]);
   });
 
   $effect(() => editor?.setKind(kind));
   $effect(() => editor?.setDark(themeState.dark));
   $effect(() => editor?.setLineNumbers(settings.lineNumbers));
+  $effect(() => editor?.setPhrases(phrases));
 
   function run(action: FormatAction) {
     if (editor) runFormat(editor.view, action);
@@ -91,16 +100,16 @@
   <div
     class="order-last flex shrink-0 items-center gap-1 border-t border-zinc-200 bg-zinc-50/80 px-2 py-1 md:order-first md:border-t-0 md:border-b dark:border-zinc-800 dark:bg-zinc-900/60"
   >
-    <div class="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto" role="toolbar" aria-label="Format teks">
+    <div class="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto" role="toolbar" aria-label={t("toolbar.label")}>
       {#each tools as item, index (typeof item === "string" ? `divider-${index}` : item.action)}
         {#if item === "divider"}
           <span class="mx-1 h-5 w-px shrink-0 bg-zinc-300 dark:bg-zinc-700"></span>
         {:else}
           <button
             type="button"
-            class="shrink-0 rounded-md p-2 text-zinc-600 hover:bg-zinc-200 active:bg-zinc-300 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
-            title={item.label}
-            aria-label={item.label}
+            class="ot-press shrink-0 rounded-md p-2 text-zinc-600 hover:bg-zinc-200 active:bg-zinc-300 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+            title={t(item.label)}
+            aria-label={t(item.label)}
             onpointerdown={(event) => event.preventDefault()}
             onclick={() => run(item.action)}
           >
@@ -110,9 +119,9 @@
       {/each}
     </div>
     <span class="hidden shrink-0 px-2 text-xs text-zinc-500 tabular-nums sm:inline">
-      Ln {line}, Kol {column} · {words} kata · {characters} karakter
+      {t("editor.status", { line, column, words, chars: characters })}
     </span>
-    <span class="shrink-0 px-1 text-[11px] text-zinc-500 tabular-nums sm:hidden">{words} kata</span>
+    <span class="shrink-0 px-1 text-[11px] text-zinc-500 tabular-nums sm:hidden">{t("editor.words", { words })}</span>
   </div>
   <div bind:this={host} class="min-h-0 flex-1"></div>
 </div>

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { exists, mkdir, readTextFile, remove, rename, stat, writeTextFile } from "@tauri-apps/plugin-fs";
 import { UserError } from "../errors";
+import { t } from "../i18n/i18n.svelte";
 
 export type NoteKind = "md" | "txt";
 
@@ -67,12 +68,13 @@ export function isRelInside(rel: string, ancestor: string): boolean {
 
 export function validateName(raw: string, label: "file" | "folder"): string | null {
   const base = raw.trim();
-  if (!base) return `Nama ${label} tidak boleh kosong.`;
-  if (base.length > MAX_NAME_LENGTH) return `Nama ${label} maksimal ${MAX_NAME_LENGTH} karakter.`;
-  if (INVALID_CHARS.test(base)) return `Nama ${label} tidak boleh berisi < > : " / \\ | ? *`;
-  if (base.startsWith(".")) return `Nama ${label} tidak boleh diawali titik.`;
-  if (/[. ]$/.test(base)) return `Nama ${label} tidak boleh diakhiri titik atau spasi.`;
-  if (RESERVED_NAMES.test(base)) return "Nama tersebut dicadangkan oleh sistem.";
+  const thing = t(label === "file" ? "validation.file" : "validation.folder");
+  if (!base) return t("validation.empty", { thing });
+  if (base.length > MAX_NAME_LENGTH) return t("validation.tooLong", { thing, max: MAX_NAME_LENGTH });
+  if (INVALID_CHARS.test(base)) return t("validation.invalidChars", { thing });
+  if (base.startsWith(".")) return t("validation.leadingDot", { thing });
+  if (/[. ]$/.test(base)) return t("validation.trailing", { thing });
+  if (RESERVED_NAMES.test(base)) return t("validation.reserved");
   return null;
 }
 
@@ -124,10 +126,17 @@ export async function writeNote(path: string, content: string): Promise<{ size: 
   return noteInfo(path);
 }
 
-async function assertAvailable(dir: string, name: string, label = "File", ignore?: string): Promise<string> {
+async function assertAvailable(
+  dir: string,
+  name: string,
+  label: "file" | "folder" = "file",
+  ignore?: string,
+): Promise<string> {
   const path = joinPath(dir, name);
   if (ignore && ignore.toLowerCase() === name.toLowerCase()) return path;
-  if (await exists(path)) throw new UserError(`${label} "${name}" sudah ada di lokasi ini.`, "exists");
+  if (await exists(path)) {
+    throw new UserError(t(label === "file" ? "notes.fileExists" : "notes.folderExists", { name }), "exists");
+  }
   return path;
 }
 
@@ -161,7 +170,7 @@ export async function renameNote(note: NoteEntry, base: string, kind: NoteKind):
   if (problem) throw new UserError(problem);
   const name = fileName(base, kind);
   if (name === note.name) return note;
-  const path = await assertAvailable(parentPath(note.path), name, "File", note.name);
+  const path = await assertAvailable(parentPath(note.path), name, "file", note.name);
   await renamePath(note.path, path);
   return { ...note, name, path, kind, ...(await noteInfo(path)) };
 }
@@ -179,7 +188,7 @@ export function deleteNote(path: string): Promise<void> {
 export async function createFolder(parentDir: string, name: string): Promise<string> {
   const problem = validateName(name, "folder");
   if (problem) throw new UserError(problem);
-  const path = await assertAvailable(parentDir, name.trim(), "Folder");
+  const path = await assertAvailable(parentDir, name.trim(), "folder");
   await mkdir(path);
   return path;
 }
@@ -189,13 +198,13 @@ export async function renameFolder(folder: FolderEntry, name: string): Promise<s
   if (problem) throw new UserError(problem);
   const clean = name.trim();
   if (clean === folder.name) return folder.path;
-  const path = await assertAvailable(parentPath(folder.path), clean, "Folder", folder.name);
+  const path = await assertAvailable(parentPath(folder.path), clean, "folder", folder.name);
   await renamePath(folder.path, path);
   return path;
 }
 
 export async function moveFolder(folder: FolderEntry, targetDir: string): Promise<string> {
-  const path = await assertAvailable(targetDir, folder.name, "Folder");
+  const path = await assertAvailable(targetDir, folder.name, "folder");
   await rename(folder.path, path);
   return path;
 }

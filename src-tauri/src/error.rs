@@ -12,7 +12,7 @@ pub enum AppError {
     Invalid(String),
     #[error("{0}")]
     Transfer(String),
-    #[error("Dibatalkan")]
+    #[error("{}", crate::i18n::pick("Dibatalkan", "Cancelled"))]
     Cancelled,
 }
 

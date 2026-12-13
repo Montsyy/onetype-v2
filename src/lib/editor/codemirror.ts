@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { getSearchQuery, highlightSelectionMatches, search, searchKeymap, setSearchQuery } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import {
   drawSelection,
@@ -15,13 +15,22 @@ import {
   placeholder,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { untrack } from "svelte";
 import type { NoteKind } from "../api/notes";
+import { settings } from "../stores/settings.svelte";
 import { formatKeymap } from "./commands";
+import { createSearchPanel, openReplacePanel } from "./search.svelte";
+
+export interface EditorPhrases {
+  placeholder: string;
+  label: string;
+}
 
 export interface EditorConfig {
   kind: NoteKind;
   dark: boolean;
   lineNumbers: boolean;
+  phrases: EditorPhrases;
 }
 
 export interface EditorCallbacks {
@@ -96,27 +105,6 @@ const baseTheme = EditorView.theme({
   },
   ".cm-panels-top": { borderBottom: "1px solid var(--ot-border)" },
   ".cm-panels-bottom": { borderTop: "1px solid var(--ot-border)" },
-  ".cm-search": { padding: "8px 12px", display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" },
-  ".cm-search br": { display: "none" },
-  ".cm-search label": { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "13px" },
-  ".cm-textfield": {
-    border: "1px solid var(--ot-border)",
-    borderRadius: "6px",
-    padding: "4px 8px",
-    backgroundColor: "transparent",
-    color: "inherit",
-    fontSize: "14px",
-  },
-  ".cm-button": {
-    backgroundImage: "none",
-    backgroundColor: "transparent",
-    border: "1px solid var(--ot-border)",
-    borderRadius: "6px",
-    padding: "4px 10px",
-    color: "inherit",
-    fontSize: "13px",
-  },
-  ".cm-panel.cm-search [name=close]": { fontSize: "20px", padding: "0 6px", color: "var(--ot-muted)" },
 });
 
 function languageFor(kind: NoteKind): Extension {
@@ -135,16 +123,43 @@ function modeFor(dark: boolean): Extension {
   return EditorView.theme({}, { dark });
 }
 
+function phrasesFor(phrases: EditorPhrases): Extension {
+  return [
+    placeholder(phrases.placeholder),
+    EditorView.contentAttributes.of({
+      spellcheck: "false",
+      autocorrect: "off",
+      autocapitalize: "sentences",
+      "aria-label": phrases.label,
+    }),
+  ];
+}
+
+function searchFor(): Extension {
+  return untrack(() =>
+    search({
+      top: true,
+      literal: true,
+      caseSensitive: settings.searchCaseSensitive,
+      wholeWord: settings.searchWholeWord,
+      regexp: settings.searchRegexp,
+      createPanel: createSearchPanel,
+      scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: "center" }),
+    }),
+  );
+}
+
 export class NoteEditor {
   readonly view: EditorView;
   #language = new Compartment();
   #gutter = new Compartment();
   #mode = new Compartment();
+  #phrases = new Compartment();
   #config: EditorConfig;
   #callbacks: EditorCallbacks;
 
   constructor(parent: HTMLElement, doc: string, config: EditorConfig, callbacks: EditorCallbacks) {
-    this.#config = { ...config };
+    this.#config = { ...config, phrases: { ...config.phrases } };
     this.#callbacks = callbacks;
     this.view = new EditorView({ parent, state: this.#createState(doc) });
     this.view.scrollDOM.addEventListener("scroll", this.#handleScroll, { passive: true });
@@ -157,7 +172,7 @@ export class NoteEditor {
   };
 
   #createState(doc: string): EditorState {
-    const { kind, dark, lineNumbers: numbers } = this.#config;
+    const { kind, dark, lineNumbers: numbers, phrases } = this.#config;
     return EditorState.create({
       doc,
       extensions: [
@@ -167,17 +182,17 @@ export class NoteEditor {
         indentOnInput(),
         highlightActiveLine(),
         highlightSelectionMatches(),
-        search({ top: true }),
+        searchFor(),
         EditorView.lineWrapping,
         EditorState.tabSize.of(4),
-        placeholder("Mulai menulis..."),
-        EditorView.contentAttributes.of({
-          spellcheck: "false",
-          autocorrect: "off",
-          autocapitalize: "sentences",
-          "aria-label": "Editor",
-        }),
-        keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+        this.#phrases.of(phrasesFor(phrases)),
+        keymap.of([
+          indentWithTab,
+          ...defaultKeymap,
+          ...historyKeymap,
+          ...searchKeymap,
+          { key: "Mod-h", run: openReplacePanel, scope: "editor search-panel", preventDefault: true },
+        ]),
         syntaxHighlighting(highlight),
         baseTheme,
         this.#language.of(languageFor(kind)),
@@ -196,10 +211,19 @@ export class NoteEditor {
   }
 
   load(doc: string, kind: NoteKind): void {
+    const previous = getSearchQuery(this.view.state);
     this.#config.kind = kind;
     this.view.setState(this.#createState(doc));
+    if (previous.search) this.view.dispatch({ effects: setSearchQuery.of(previous) });
     this.view.scrollDOM.scrollTop = 0;
     this.#callbacks.onCursor?.(1, 1);
+  }
+
+  setPhrases(phrases: EditorPhrases): void {
+    const current = this.#config.phrases;
+    if (current.placeholder === phrases.placeholder && current.label === phrases.label) return;
+    this.#config.phrases = { ...phrases };
+    this.view.dispatch({ effects: this.#phrases.reconfigure(phrasesFor(phrases)) });
   }
 
   setKind(kind: NoteKind): void {

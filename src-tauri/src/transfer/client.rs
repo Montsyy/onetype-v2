@@ -17,6 +17,7 @@ use super::protocol::{
 };
 use super::server::Emit;
 use crate::error::{AppError, AppResult};
+use crate::i18n::{pick, tr};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 const FILE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -80,13 +81,26 @@ enum ProbeError {
 impl ProbeError {
     fn message(self) -> &'static str {
         match self {
-            Self::WrongCode => "Kode salah atau sesi pengiriman sudah berakhir.",
-            Self::Busy => "Pengirim sedang terhubung dengan perangkat lain.",
-            Self::Closed => "Sesi pengiriman sudah ditutup. Minta pengirim membuat kode baru.",
-            Self::Invalid => "Perangkat yang ditemukan bukan pengirim OneType yang valid.",
-            Self::Unreachable => {
-                "Pengirim tidak ditemukan. Pastikan kedua perangkat terhubung ke Wi-Fi atau hotspot yang sama dan layar Kirim masih terbuka."
-            }
+            Self::WrongCode => pick(
+                "Kode salah atau sesi pengiriman sudah berakhir.",
+                "Wrong code, or the sending session has ended.",
+            ),
+            Self::Busy => pick(
+                "Pengirim sedang terhubung dengan perangkat lain.",
+                "The sender is connected to another device.",
+            ),
+            Self::Closed => pick(
+                "Sesi pengiriman sudah ditutup. Minta pengirim membuat kode baru.",
+                "The sending session is closed. Ask the sender to create a new code.",
+            ),
+            Self::Invalid => pick(
+                "Perangkat yang ditemukan bukan pengirim OneType yang valid.",
+                "The device found is not a valid OneType sender.",
+            ),
+            Self::Unreachable => pick(
+                "Pengirim tidak ditemukan. Pastikan kedua perangkat terhubung ke Wi-Fi atau hotspot yang sama dan layar Kirim masih terbuka.",
+                "Sender not found. Make sure both devices are on the same Wi-Fi or hotspot and the Send screen is still open.",
+            ),
         }
     }
 }
@@ -102,18 +116,27 @@ fn http_client() -> AppResult<Client> {
         .connect_timeout(Duration::from_secs(3))
         .pool_max_idle_per_host(1)
         .build()
-        .map_err(|_| AppError::transfer("Gagal menyiapkan koneksi jaringan."))
+        .map_err(|_| {
+            AppError::transfer(pick(
+                "Gagal menyiapkan koneksi jaringan.",
+                "Failed to prepare the network connection.",
+            ))
+        })
 }
 
 async fn read_limited(mut response: Response, limit: u64) -> Result<Vec<u8>, &'static str> {
     let mut data = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "Koneksi ke pengirim terputus.")?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|_| {
+        pick(
+            "Koneksi ke pengirim terputus.",
+            "The connection to the sender was lost.",
+        )
+    })? {
         if (data.len() + chunk.len()) as u64 > limit {
-            return Err("Data dari pengirim melebihi ukuran yang diumumkan.");
+            return Err(pick(
+                "Data dari pengirim melebihi ukuran yang diumumkan.",
+                "The sender sent more data than announced.",
+            ));
         }
         data.extend_from_slice(&chunk);
     }
@@ -202,29 +225,33 @@ async fn locate(client: &Client, request: &ReceiveRequest) -> AppResult<Found> {
 
 fn validate_manifest(manifest: &Manifest) -> AppResult<()> {
     if manifest.files.is_empty() {
-        return Err(AppError::transfer(
+        return Err(AppError::transfer(pick(
             "Pengirim tidak menyertakan file apa pun.",
-        ));
+            "The sender did not include any files.",
+        )));
     }
     if manifest.files.len() > MAX_FILES {
-        return Err(AppError::transfer(format!(
-            "Jumlah file melebihi batas {MAX_FILES} file."
+        return Err(AppError::transfer(tr!(
+            "Jumlah file melebihi batas {MAX_FILES} file.",
+            "The number of files exceeds the {MAX_FILES}-file limit."
         )));
     }
     let mut total = 0u64;
     for file in &manifest.files {
         if file.size > MAX_FILE_SIZE {
-            return Err(AppError::transfer(format!(
-                "\"{}\" melebihi batas 10 MB.",
-                file.name
+            let name = &file.name;
+            return Err(AppError::transfer(tr!(
+                "\"{name}\" melebihi batas 10 MB.",
+                "\"{name}\" exceeds the 10 MB limit."
             )));
         }
         total += file.size;
     }
     if total > MAX_TOTAL_SIZE {
-        return Err(AppError::transfer(
+        return Err(AppError::transfer(pick(
             "Total ukuran file melebihi batas 50 MB.",
-        ));
+            "The total file size exceeds the 50 MB limit.",
+        )));
     }
     Ok(())
 }
@@ -280,8 +307,9 @@ pub async fn save_unique(
             size: data.len() as u64,
         });
     }
-    Err(AppError::transfer(format!(
-        "Terlalu banyak file bernama \"{clean}\" di folder ini."
+    Err(AppError::transfer(tr!(
+        "Terlalu banyak file bernama \"{clean}\" di folder ini.",
+        "Too many files named \"{clean}\" in this folder."
     )))
 }
 
@@ -301,20 +329,26 @@ async fn download(
             .timeout(FILE_TIMEOUT)
             .send()
             .await
-            .map_err(|_| AppError::transfer("Koneksi ke pengirim terputus."))?;
+            .map_err(|_| {
+                AppError::transfer(pick(
+                    "Koneksi ke pengirim terputus.",
+                    "The connection to the sender was lost.",
+                ))
+            })?;
+        let name = &file.name;
         if response.status() != StatusCode::OK {
-            return Err(AppError::transfer(format!(
-                "Pengirim menolak permintaan file \"{}\".",
-                file.name
+            return Err(AppError::transfer(tr!(
+                "Pengirim menolak permintaan file \"{name}\".",
+                "The sender refused the request for \"{name}\"."
             )));
         }
         let data = read_limited(response, file.size)
             .await
             .map_err(AppError::transfer)?;
         if data.len() as u64 != file.size {
-            return Err(AppError::transfer(format!(
-                "File \"{}\" tidak diterima lengkap.",
-                file.name
+            return Err(AppError::transfer(tr!(
+                "File \"{name}\" tidak diterima lengkap.",
+                "\"{name}\" was not received completely."
             )));
         }
         let stored = save_unique(&request.dir, &file.folder, &file.name, &data).await?;
@@ -359,9 +393,10 @@ async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<R
         if saved.is_empty() {
             return Err(error);
         }
-        return Err(AppError::transfer(format!(
-            "{error} {} dari {total} file sudah tersimpan.",
-            saved.len()
+        let count = saved.len();
+        return Err(AppError::transfer(tr!(
+            "{error} {count} dari {total} file sudah tersimpan.",
+            "{error} {count} of {total} files were saved."
         )));
     }
 

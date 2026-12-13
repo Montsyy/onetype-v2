@@ -10,10 +10,12 @@ OneType adalah aplikasi untuk menulis dan mengelola catatan `.md` (Markdown) dan
 - [Memulai: memilih folder penyimpanan](#memulai-memilih-folder-penyimpanan)
 - [Mengelola catatan dan folder](#mengelola-catatan-dan-folder)
 - [Menulis dan memformat](#menulis-dan-memformat)
+- [Mencari dan mengganti teks](#mencari-dan-mengganti-teks)
 - [Mengirim catatan ke perangkat lain](#mengirim-catatan-ke-perangkat-lain)
 - [Menerima catatan](#menerima-catatan)
 - [Auto-Import dari folder Download (Android)](#auto-import-dari-folder-download-android)
 - [Tampilan dan pengaturan](#tampilan-dan-pengaturan)
+- [Bahasa Indonesia dan English](#bahasa-indonesia-dan-english)
 - [Pintasan keyboard](#pintasan-keyboard)
 - [Pertanyaan umum dan pemecahan masalah](#pertanyaan-umum-dan-pemecahan-masalah)
 
@@ -45,6 +47,7 @@ Saat pertama dibuka, OneType meminta folder tempat menyimpan catatan.
 - **Pilih folder...** untuk memakai folder mana pun, misalnya folder yang disinkronkan dengan layanan cloud.
 - **Gunakan folder default** untuk membuat folder `OneType` di dalam folder Documents.
 - Di Android, aplikasi akan membuka layar **Akses semua file**. Aktifkan izin tersebut agar OneType bisa membaca dan menyimpan catatan di folder pilihan Anda.
+- Tombol **Indonesia / English** di pojok kanan atas layar ini langsung mengganti bahasa aplikasi.
 
 Untuk mengganti folder penyimpanan di kemudian hari, klik nama folder di bagian atas daftar file.
 
@@ -55,7 +58,9 @@ Daftar file menampilkan isi folder penyimpanan dalam bentuk pohon folder. Klik c
 ![Menu aksi pada file](docs/screenshots/03-menu-file.png)
 
 - **File baru** membuat catatan `.md` atau `.txt`. Tombol ikon folder di sebelahnya membuat **folder baru**.
-- Klik sebuah folder untuk menjadikannya lokasi file baru. Lokasinya ditampilkan di bawah tombol (*File baru masuk ke ...*). Tekan **x** untuk kembali ke folder utama.
+- Klik sebuah folder untuk membuka atau menutup isinya. Folder yang terakhir diklik menjadi lokasi awal untuk file dan folder baru.
+- Jendela **File baru** dan **Folder baru** selalu menampilkan **Lokasi** tujuan. Tekan **Ubah** untuk memilih folder lain sebelum menekan **Buat**.
+- File yang tidak berada di dalam folder mana pun dikumpulkan di grup **File tanpa folder**. Klik judul grup untuk menyembunyikan atau menampilkan isinya agar daftar tetap rapi. Klik ini juga menjadikan folder utama sebagai lokasi awal file baru. Pilihan sembunyikan atau tampilkan diingat saat aplikasi dibuka lagi, dan grup otomatis terbuka ketika Anda membuat file baru di folder utama.
 - Tombol **⋯** pada file berisi **Ganti nama**, **Pindahkan**, **Kirim via LAN**, dan **Hapus**.
 - Tombol **⋯** pada folder berisi **File baru di sini**, **Subfolder baru**, **Ganti nama**, **Pindahkan**, **Kirim isi folder**, dan **Hapus folder**.
 - Kotak **Cari file...** mencari berdasarkan nama file atau nama folder.
@@ -63,6 +68,8 @@ Daftar file menampilkan isi folder penyimpanan dalam bentuk pohon folder. Klik c
 - Tombol **Muat ulang** (ikon panah melingkar) menyegarkan daftar. Daftar juga diperbarui otomatis saat Anda kembali ke jendela OneType.
 
 > Menghapus file atau folder bersifat permanen. OneType selalu meminta konfirmasi terlebih dahulu.
+
+![Memilih lokasi file baru](docs/screenshots/15-file-baru.png)
 
 <p>
   <img src="docs/screenshots/08-android-daftar.png" alt="Daftar file di Android" width="260">
@@ -72,7 +79,7 @@ Daftar file menampilkan isi folder penyimpanan dalam bentuk pohon folder. Klik c
 
 Catatan disimpan otomatis setiap kali Anda berhenti mengetik, jadi tidak ada tombol simpan yang perlu diingat. `Ctrl+S` tetap bisa dipakai untuk menyimpan saat itu juga.
 
-- **Toolbar format:** judul, tebal, miring, coret, kode, tautan, daftar, daftar bernomor, checklist, kutipan, urungkan, ulangi, serta cari dan ganti.
+- **Toolbar format:** judul, tebal, miring, coret, kode, tautan, daftar, daftar bernomor, checklist, kutipan, urungkan, ulangi, serta [cari dan ganti](#mencari-dan-mengganti-teks).
 - **Mode tampilan** untuk file `.md`: **Edit**, **Berdampingan** (editor dan hasil di layar lebar), dan **Preview**. Di HP, gunakan tombol mata untuk beralih ke Preview.
 - Menekan Enter di dalam daftar atau checklist otomatis melanjutkan butir berikutnya.
 - Gambar dengan alamat relatif, misalnya `![](gambar/foto.png)`, ditampilkan dari folder penyimpanan. Tautan ke catatan lain di folder yang sama bisa diklik untuk membukanya.
@@ -83,6 +90,19 @@ Catatan disimpan otomatis setiap kali Anda berhenti mengetik, jadi tidak ada tom
   &nbsp;
   <img src="docs/screenshots/10-android-preview.png" alt="Preview di Android" width="260">
 </p>
+
+## Mencari dan mengganti teks
+
+Tekan `Ctrl+F` atau ikon kaca pembesar di toolbar untuk mencari di dalam catatan yang sedang dibuka. Semua hasil langsung disorot, dan penghitung di samping kotak pencarian menunjukkan posisi hasil yang sedang dipilih, misalnya **2 dari 3**.
+
+![Mencari dan mengganti teks](docs/screenshots/14-cari-ganti.png)
+
+- `Enter` pindah ke hasil berikutnya, `Shift+Enter` ke hasil sebelumnya. Tombol panah atas dan bawah melakukan hal yang sama.
+- **Aa** mencocokkan huruf besar dan kecil secara persis. Misalnya `Data` tidak akan cocok dengan `data`.
+- **ab** hanya mencocokkan kata utuh. Misalnya `kata` tidak akan cocok dengan `katakan`.
+- **`.*`** mengaktifkan ekspresi reguler (regex) untuk pencarian lanjutan. Pola yang tidak valid ditandai dengan pesan *Regex tidak valid*.
+- Tekan `Ctrl+H` atau tombol panah di sisi kiri untuk menampilkan baris **Ganti**. **Ganti** mengganti hasil yang sedang dipilih, sedangkan **Ganti semua** mengganti seluruh hasil sekaligus. Penggantian bisa dibatalkan dengan `Ctrl+Z` di editor.
+- Tekan `Esc` atau tombol **x** untuk menutup pencarian. Kata kunci dan pilihan pencarian tetap diingat saat berpindah catatan.
 
 ## Mengirim catatan ke perangkat lain
 
@@ -121,7 +141,7 @@ File `.md` yang Anda unduh dari browser, email, atau aplikasi chat biasanya masu
 
 - Tekan **Scan Download** di daftar file untuk memindai secara manual kapan saja.
 - Jika nama file sudah ada, file baru diberi nomor, misalnya `catatan (1).md`. File lama tidak pernah ditimpa.
-- Fitur ini bisa dimatikan lewat menu tampilan (ikon **T**), pada pilihan **Auto-Import Download**.
+- Fitur ini bisa dimatikan lewat menu **Pengaturan** (ikon penggeser di pojok kanan atas), pada pilihan **Auto-Import Download**.
 
 <p>
   <img src="docs/screenshots/13-android-pengaturan.png" alt="Pengaturan tampilan dan Auto-Import di Android" width="260">
@@ -129,15 +149,23 @@ File `.md` yang Anda unduh dari browser, email, atau aplikasi chat biasanya masu
 
 ## Tampilan dan pengaturan
 
-Tekan ikon **T** di pojok kanan atas untuk membuka pengaturan tampilan:
+Tekan ikon **Pengaturan** (ikon penggeser) di pojok kanan atas untuk membuka menu pengaturan:
 
+- **Bahasa:** Indonesia atau English.
 - **Tema:** Sistem, Terang, atau Gelap.
 - **Ukuran huruf** editor dan preview.
 - **Huruf editor:** Monospace atau Sans.
 - **Nomor baris** di editor.
+- **Animasi:** transisi dan efek gerak di seluruh aplikasi, misalnya saat membuka jendela, membuka folder, atau berganti tema. Matikan jika Anda lebih suka tampilan yang langsung berganti tanpa efek. Jika perangkat Anda diatur untuk mengurangi animasi, pilihan ini mati secara bawaan.
 - **Auto-Import Download** (khusus Android).
 
 ![Tema gelap dan pengaturan tampilan](docs/screenshots/07-tema-gelap.png)
+
+## Bahasa Indonesia dan English
+
+OneType tersedia dalam **Bahasa Indonesia** dan **English (US)**. Ganti bahasa lewat menu **Pengaturan**, bagian **Bahasa**, atau lewat tombol **Indonesia / English** di layar pemilihan folder. Seluruh tampilan, pesan, dan pemberitahuan langsung berganti tanpa perlu membuka ulang aplikasi, dan pilihan bahasa diingat untuk pembukaan berikutnya.
+
+![OneType dalam bahasa Inggris](docs/screenshots/16-english.png)
 
 ## Pintasan keyboard
 
@@ -149,7 +177,11 @@ Tekan ikon **T** di pojok kanan atas untuk membuka pengaturan tampilan:
 | `Ctrl+E` | Beralih Edit / Preview |
 | `Ctrl+B` / `Ctrl+I` | Tebal / miring |
 | `Ctrl+K` | Sisipkan tautan |
-| `Ctrl+F` | Cari dan ganti |
+| `Ctrl+F` | Cari di catatan |
+| `Ctrl+H` | Cari dan ganti |
+| `Enter` / `Shift+Enter` | Hasil pencarian berikutnya / sebelumnya |
+| `Ctrl+Enter` (di kotak Ganti) | Ganti semua |
+| `Esc` | Tutup pencarian atau jendela |
 | `Ctrl+Z` / `Ctrl+Y` | Urungkan / ulangi |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Perbesar / perkecil / reset ukuran huruf |
 

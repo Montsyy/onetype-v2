@@ -9,6 +9,8 @@
   import { isRelInside } from "../api/notes";
   import { errorMessage } from "../errors";
   import { formatModified, formatSize } from "../format";
+  import { t } from "../i18n/i18n.svelte";
+  import { fade, pop, slide } from "../motion";
   import { importer } from "../stores/importer.svelte";
   import { settings } from "../stores/settings.svelte";
   import { confirmation } from "../stores/confirm.svelte";
@@ -42,6 +44,10 @@
 
   const searching = $derived(workspace.query.trim().length > 0);
   const isEmpty = $derived(workspace.notes.length === 0 && workspace.folders.length === 0);
+  const rootFolders = $derived(workspace.folderChildren.get("") ?? []);
+  const rootNotes = $derived(workspace.noteChildren.get("") ?? []);
+  const rootCollapsed = $derived(settings.rootNotesCollapsed);
+  const rootSelected = $derived(workspace.currentFolder === "");
 
   async function open(note: NoteEntry) {
     menuFor = null;
@@ -50,13 +56,14 @@
 
   function toggleFolder(folder: FolderEntry) {
     menuFor = null;
-    const expanded = workspace.expanded.has(folder.rel);
-    if (expanded && workspace.currentFolder !== folder.rel) {
-      workspace.selectFolder(folder.rel);
-      return;
-    }
     workspace.selectFolder(folder.rel);
-    void workspace.setExpanded(folder.rel, !expanded);
+    void workspace.setExpanded(folder.rel, !workspace.expanded.has(folder.rel));
+  }
+
+  function toggleRootNotes() {
+    menuFor = null;
+    workspace.selectFolder("");
+    void settings.update("rootNotesCollapsed", !settings.rootNotesCollapsed);
   }
 
   function act(action: () => void) {
@@ -69,15 +76,15 @@
   async function confirmDelete(note: NoteEntry) {
     menuFor = null;
     const confirmed = await confirmation.ask({
-      title: "Hapus file",
-      message: `Hapus "${note.name}"? File akan dihapus permanen dari folder.`,
-      confirmLabel: "Hapus",
+      title: t("confirm.deleteFileTitle"),
+      message: t("confirm.deleteFileMessage", { name: note.name }),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (!confirmed) return;
     try {
       await workspace.remove(note);
-      toasts.show(`"${note.name}" dihapus.`);
+      toasts.show(t("toast.fileDeleted", { name: note.name }));
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     }
@@ -86,17 +93,19 @@
   async function confirmDeleteFolder(folder: FolderEntry) {
     menuFor = null;
     const count = workspace.folderCounts.get(folder.rel) ?? 0;
-    const detail = count > 0 ? ` beserta ${count} file catatan di dalamnya` : "";
     const confirmed = await confirmation.ask({
-      title: "Hapus folder",
-      message: `Hapus folder "${folder.name}"${detail}? Seluruh isi folder akan dihapus permanen.`,
-      confirmLabel: "Hapus",
+      title: t("confirm.deleteFolderTitle"),
+      message:
+        count > 0
+          ? t("confirm.deleteFolderMessageCount", { name: folder.name, count })
+          : t("confirm.deleteFolderMessage", { name: folder.name }),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (!confirmed) return;
     try {
       await workspace.deleteFolder(folder);
-      toasts.show(`Folder "${folder.name}" dihapus.`);
+      toasts.show(t("toast.folderDeleted", { name: folder.name }));
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     }
@@ -105,7 +114,7 @@
   function sendFolder(folder: FolderEntry) {
     const paths = workspace.notes.filter((note) => isRelInside(note.folder, folder.rel)).map((note) => note.path);
     if (paths.length === 0) {
-      toasts.show("Folder ini belum berisi file .md atau .txt.");
+      toasts.show(t("toast.folderNothingToSend"));
       return;
     }
     onsend(paths);
@@ -118,19 +127,27 @@
   function onwindowclick(event: MouseEvent) {
     if (menuFor && !(event.target as HTMLElement).closest("[data-note-menu]")) menuFor = null;
   }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (menuFor && event.key === "Escape") menuFor = null;
+  }
+
+  const menuClass =
+    "absolute top-full right-2 z-30 mt-1 origin-top-right overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900";
 </script>
 
-<svelte:window onclick={onwindowclick} />
+<svelte:window onclick={onwindowclick} {onkeydown} />
 
 {#snippet menuButton(key: string, label: string)}
   <button
     type="button"
     data-note-menu
-    class="mr-1 rounded-md p-2 text-zinc-500 hover:bg-zinc-300/60 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-700 {menuFor ===
+    class="ot-press mr-1 rounded-md p-2 text-zinc-500 hover:bg-zinc-300/60 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 dark:hover:bg-zinc-700 {menuFor ===
     key
       ? 'md:opacity-100'
       : ''}"
-    aria-label="Aksi untuk {label}"
+    aria-label={t("sidebar.actionsFor", { name: label })}
+    aria-expanded={menuFor === key}
     onclick={() => (menuFor = menuFor === key ? null : key)}
   >
     <Icon name="more" class="h-4 w-4" />
@@ -140,7 +157,7 @@
 {#snippet menuItem(icon: IconName, label: string, action: () => void, danger = false)}
   <button
     type="button"
-    class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm {danger
+    class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors {danger
       ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950'
       : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}"
     onclick={action}
@@ -153,9 +170,9 @@
 {#snippet noteRow(note: NoteEntry, depth: number, showFolder: boolean)}
   {@const isActive = workspace.active?.path === note.path}
   {@const key = `n:${note.path}`}
-  <li class="relative" role="treeitem" aria-selected={isActive}>
+  <li role="treeitem" aria-selected={isActive} in:slide={{ duration: 180 }}>
     <div
-      class="group flex items-center rounded-lg {isActive
+      class="group relative flex items-center rounded-lg transition-colors duration-150 {isActive
         ? 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-100'
         : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'}"
     >
@@ -175,24 +192,21 @@
             {#if showFolder && note.folder}{workspace.folderLabel(note.folder)} · {/if}{formatModified(note.modified)} · {formatSize(
               note.size,
             )}
-            {#if isActive && workspace.dirty}<span class="text-amber-600"> · belum tersimpan</span>{/if}
+            {#if isActive && workspace.dirty}<span class="text-amber-600" transition:fade> · {t("sidebar.unsaved")}</span>{/if}
           </span>
         </span>
       </button>
       {@render menuButton(key, note.name)}
-    </div>
 
-    {#if menuFor === key}
-      <div
-        data-note-menu
-        class="absolute top-full right-2 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
-      >
-        {@render menuItem("pencil", "Ganti nama", act(() => onrename(note)))}
-        {@render menuItem("move", "Pindahkan", act(() => onmove({ kind: "note", note })))}
-        {@render menuItem("send", "Kirim via LAN", act(() => onsend([note.path])))}
-        {@render menuItem("trash", "Hapus", () => confirmDelete(note), true)}
-      </div>
-    {/if}
+      {#if menuFor === key}
+        <div data-note-menu class="{menuClass} w-44" in:pop out:fade={{ duration: 100 }}>
+          {@render menuItem("pencil", t("menu.rename"), act(() => onrename(note)))}
+          {@render menuItem("move", t("menu.move"), act(() => onmove({ kind: "note", note })))}
+          {@render menuItem("send", t("menu.sendLan"), act(() => onsend([note.path])))}
+          {@render menuItem("trash", t("common.delete"), () => confirmDelete(note), true)}
+        </div>
+      {/if}
+    </div>
   </li>
 {/snippet}
 
@@ -200,9 +214,9 @@
   {@const expanded = workspace.expanded.has(folder.rel)}
   {@const selected = workspace.currentFolder === folder.rel}
   {@const key = `f:${folder.rel}`}
-  <li class="relative" role="treeitem" aria-expanded={expanded} aria-selected={selected}>
+  <li role="treeitem" aria-expanded={expanded} aria-selected={selected} in:slide={{ duration: 180 }}>
     <div
-      class="group flex items-center rounded-lg {selected
+      class="group relative flex items-center rounded-lg transition-colors duration-150 {selected
         ? 'bg-zinc-200/80 dark:bg-zinc-800'
         : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'}"
     >
@@ -213,26 +227,37 @@
         title={folder.rel}
         onclick={() => toggleFolder(folder)}
       >
-        <Icon name="chevron" class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform {expanded ? 'rotate-90' : ''}" />
+        <Icon
+          name="chevron"
+          class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 {expanded ? 'rotate-90' : ''}"
+        />
         <Icon name={expanded ? "folderOpen" : "folder"} class="h-4 w-4 shrink-0 text-amber-500" />
         <span class="min-w-0 flex-1 truncate text-sm font-medium">{folder.name}</span>
         <span class="shrink-0 text-[11px] text-zinc-400 tabular-nums">{workspace.folderCounts.get(folder.rel) ?? 0}</span>
       </button>
       {@render menuButton(key, folder.name)}
+
+      {#if menuFor === key}
+        <div data-note-menu class="{menuClass} w-52" in:pop out:fade={{ duration: 100 }}>
+          {@render menuItem("plus", t("menu.newFileHere"), act(() => oncreate(folder.rel)))}
+          {@render menuItem("folderPlus", t("menu.newSubfolder"), act(() => oncreatefolder(folder.rel)))}
+          {@render menuItem("pencil", t("menu.rename"), act(() => onrenamefolder(folder)))}
+          {@render menuItem("move", t("menu.move"), act(() => onmove({ kind: "folder", folder })))}
+          {@render menuItem("send", t("menu.sendFolder"), act(() => sendFolder(folder)))}
+          {@render menuItem("trash", t("menu.deleteFolder"), () => confirmDeleteFolder(folder), true)}
+        </div>
+      {/if}
     </div>
 
-    {#if menuFor === key}
-      <div
-        data-note-menu
-        class="absolute top-full right-2 z-30 mt-1 w-52 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
-      >
-        {@render menuItem("plus", "File baru di sini", act(() => oncreate(folder.rel)))}
-        {@render menuItem("folderPlus", "Subfolder baru", act(() => oncreatefolder(folder.rel)))}
-        {@render menuItem("pencil", "Ganti nama", act(() => onrenamefolder(folder)))}
-        {@render menuItem("move", "Pindahkan", act(() => onmove({ kind: "folder", folder })))}
-        {@render menuItem("send", "Kirim isi folder", act(() => sendFolder(folder)))}
-        {@render menuItem("trash", "Hapus folder", () => confirmDeleteFolder(folder), true)}
-      </div>
+    {#if expanded}
+      <ul role="group" transition:slide>
+        {@render branch(folder.rel, depth + 1)}
+        {#if !workspace.folderChildren.get(folder.rel)?.length && !workspace.noteChildren.get(folder.rel)?.length}
+          <li class="py-1.5 text-xs text-zinc-400 italic" style:padding-left="{(depth + 1) * 16 + 10}px">
+            {t("sidebar.emptyFolder")}
+          </li>
+        {/if}
+      </ul>
     {/if}
   </li>
 {/snippet}
@@ -240,12 +265,6 @@
 {#snippet branch(rel: string, depth: number)}
   {#each workspace.folderChildren.get(rel) ?? [] as folder (folder.rel)}
     {@render folderRow(folder, depth)}
-    {#if workspace.expanded.has(folder.rel)}
-      {@render branch(folder.rel, depth + 1)}
-      {#if !workspace.folderChildren.get(folder.rel)?.length && !workspace.noteChildren.get(folder.rel)?.length}
-        <li class="py-1.5 text-xs text-zinc-400 italic" style:padding-left="{(depth + 1) * 16 + 10}px">Folder kosong</li>
-      {/if}
-    {/if}
   {/each}
   {#each workspace.noteChildren.get(rel) ?? [] as note (note.path)}
     {@render noteRow(note, depth, false)}
@@ -256,18 +275,18 @@
   <div class="flex items-center gap-1 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
     <button
       type="button"
-      class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+      class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
       title={workspace.dir?.path}
       onclick={onchangefolder}
     >
       <Icon name="folder" class="h-4 w-4 shrink-0 text-sky-600" />
-      <span class="truncate text-sm font-medium">{workspace.dir?.name ?? "Folder"}</span>
+      <span class="truncate text-sm font-medium">{workspace.dir?.name ?? t("sidebar.folderFallback")}</span>
     </button>
     <button
       type="button"
-      class="rounded-md p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
-      aria-label="Muat ulang daftar file"
-      title="Muat ulang"
+      class="ot-press rounded-md p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
+      aria-label={t("sidebar.reloadLabel")}
+      title={t("sidebar.reload")}
       onclick={() => workspace.refresh()}
     >
       <Icon name="refresh" class="h-4 w-4 {workspace.loading ? 'animate-spin' : ''}" />
@@ -280,99 +299,122 @@
       <input
         type="search"
         bind:value={workspace.query}
-        placeholder="Cari file..."
-        class="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-sm outline-none focus:border-sky-500 dark:border-zinc-800 dark:bg-zinc-950"
+        placeholder={t("sidebar.searchPlaceholder")}
+        aria-label={t("sidebar.searchPlaceholder")}
+        class="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-sm outline-none transition-colors focus:border-sky-500 dark:border-zinc-800 dark:bg-zinc-950"
       />
     </div>
     <div class="flex gap-2">
       <button
         type="button"
-        class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700"
+        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700"
         onclick={() => oncreate(workspace.currentFolder)}
       >
         <Icon name="plus" class="h-4 w-4" />
-        File baru
+        {t("common.newFile")}
       </button>
       <button
         type="button"
-        class="flex items-center rounded-lg border border-zinc-200 px-2.5 py-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
-        aria-label="Folder baru"
-        title="Folder baru"
+        class="ot-press flex items-center rounded-lg border border-zinc-200 px-2.5 py-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        aria-label={t("common.newFolder")}
+        title={t("common.newFolder")}
         onclick={() => oncreatefolder(workspace.currentFolder)}
       >
         <Icon name="folderPlus" class="h-4 w-4" />
       </button>
       <button
         type="button"
-        class="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
-        title="Ubah urutan"
+        class="ot-press flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        title={t("sidebar.sortTitle")}
         onclick={toggleSort}
       >
         <Icon name="sort" class="h-4 w-4" />
-        {settings.sortMode === "modified" ? "Terbaru" : "Nama"}
+        {settings.sortMode === "modified" ? t("sidebar.sortRecent") : t("sidebar.sortName")}
       </button>
     </div>
     <div class="flex gap-2">
       <button
         type="button"
-        class="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
         onclick={() => onsend(workspace.active ? [workspace.active.path] : [])}
       >
         <Icon name="send" class="h-4 w-4" />
-        Kirim
+        {t("sidebar.send")}
       </button>
       <button
         type="button"
-        class="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
         onclick={onreceive}
       >
         <Icon name="inbox" class="h-4 w-4" />
-        Terima
+        {t("sidebar.receive")}
       </button>
     </div>
     {#if canImportDownloads}
       <button
         type="button"
-        class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        class="ot-press flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
         disabled={importer.running}
         onclick={() => importer.run(true)}
       >
         <Icon name="download" class="h-4 w-4 {importer.running ? 'animate-pulse' : ''}" />
-        {importer.running ? "Memindai Download..." : "Scan Download"}
+        {importer.running ? t("sidebar.scanningDownload") : t("sidebar.scanDownload")}
       </button>
-    {/if}
-    {#if workspace.currentFolder}
-      <div class="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-        <Icon name="folderOpen" class="h-3.5 w-3.5 shrink-0" />
-        <span class="min-w-0 flex-1 truncate" title={workspace.currentFolder}>
-          File baru masuk ke <strong>{workspace.folderLabel(workspace.currentFolder)}</strong>
-        </span>
-        <button
-          type="button"
-          class="rounded p-0.5 hover:bg-amber-100 dark:hover:bg-amber-900"
-          aria-label="Kembali ke folder utama"
-          title="Kembali ke folder utama"
-          onclick={() => workspace.selectFolder("")}
-        >
-          <Icon name="x" class="h-3.5 w-3.5" />
-        </button>
-      </div>
     {/if}
   </div>
 
-  <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-4" role="tree" aria-label="Daftar file">
+  <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-4" role="tree" aria-label={t("sidebar.treeLabel")} data-testid="file-tree">
     {#if searching}
       {#each workspace.visibleNotes as note (note.path)}
         {@render noteRow(note, 0, true)}
       {:else}
-        <li class="px-3 py-8 text-center text-sm text-zinc-500">Tidak ada file yang cocok.</li>
+        <li class="px-3 py-8 text-center text-sm text-zinc-500" in:fade>{t("sidebar.noMatch")}</li>
       {/each}
     {:else if isEmpty}
-      <li class="px-3 py-8 text-center text-sm text-zinc-500">
-        {workspace.loading ? "Memuat..." : "Belum ada file .md atau .txt di folder ini."}
+      <li class="px-3 py-8 text-center text-sm text-zinc-500" in:fade>
+        {workspace.loading ? t("common.loading") : t("sidebar.empty")}
       </li>
     {:else}
-      {@render branch("", 0)}
+      {#each rootFolders as folder (folder.rel)}
+        {@render folderRow(folder, 0)}
+      {/each}
+      {#if rootNotes.length > 0 && rootFolders.length > 0}
+        <li role="treeitem" aria-expanded={!rootCollapsed} aria-selected={rootSelected} class="mt-1" data-testid="root-group">
+          <div
+            class="group flex items-center rounded-lg transition-colors duration-150 {rootSelected
+              ? 'bg-zinc-200/80 dark:bg-zinc-800'
+              : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'}"
+          >
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-1.5 py-2 pr-3 pl-0.5 text-left"
+              title={rootCollapsed ? t("sidebar.rootExpand") : t("sidebar.rootCollapse")}
+              onclick={toggleRootNotes}
+            >
+              <Icon
+                name="chevron"
+                class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 {rootCollapsed ? '' : 'rotate-90'}"
+              />
+              <Icon name="files" class="h-4 w-4 shrink-0 text-sky-600" />
+              <span class="min-w-0 flex-1 truncate text-sm font-medium text-zinc-600 dark:text-zinc-300">
+                {t("sidebar.rootGroup")}
+              </span>
+              <span class="shrink-0 text-[11px] text-zinc-400 tabular-nums">{rootNotes.length}</span>
+            </button>
+          </div>
+          {#if !rootCollapsed}
+            <ul role="group" transition:slide>
+              {#each rootNotes as note (note.path)}
+                {@render noteRow(note, 1, false)}
+              {/each}
+            </ul>
+          {/if}
+        </li>
+      {:else}
+        {#each rootNotes as note (note.path)}
+          {@render noteRow(note, 0, false)}
+        {/each}
+      {/if}
     {/if}
   </ul>
 </div>

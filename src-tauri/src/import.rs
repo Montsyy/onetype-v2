@@ -120,6 +120,7 @@ mod android {
 
     use super::mover::import_markdown;
     use crate::error::{AppError, AppResult};
+    use crate::i18n::pick;
     use crate::storage::StorageState;
 
     const DOWNLOAD_DIR: &str = "/storage/emulated/0/Download";
@@ -135,9 +136,12 @@ mod android {
     }
 
     pub async fn run(storage: State<'_, StorageState>) -> AppResult<Vec<String>> {
-        let target = storage
-            .current()
-            .ok_or_else(|| AppError::invalid("Folder penyimpanan belum dipilih."))?;
+        let target = storage.current().ok_or_else(|| {
+            AppError::invalid(pick(
+                "Folder penyimpanan belum dipilih.",
+                "No storage folder has been chosen yet.",
+            ))
+        })?;
         if RUNNING.swap(true, Ordering::AcqRel) {
             return Ok(Vec::new());
         }
@@ -148,7 +152,12 @@ mod android {
             import_markdown(&source, &target, SETTLE_TIME)
         })
         .await
-        .map_err(|_| AppError::invalid("Gagal memindai folder Download."))?;
+        .map_err(|_| {
+            AppError::invalid(pick(
+                "Gagal memindai folder Download.",
+                "Failed to scan the Download folder.",
+            ))
+        })?;
         result
     }
 }

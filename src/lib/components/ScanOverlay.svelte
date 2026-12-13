@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { UserError } from "../errors";
+  import { t } from "../i18n/i18n.svelte";
+  import { fade, fly } from "../motion";
   import { createFrameDecoder } from "../qr/decoder";
   import { scanner } from "../stores/scanner.svelte";
   import Icon from "./Icon.svelte";
@@ -14,24 +16,21 @@
   function cameraError(error: unknown): UserError {
     const name = (error as { name?: string } | null)?.name ?? "";
     if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name)) {
-      return new UserError(
-        "Izin kamera ditolak. Aktifkan izin Kamera untuk OneType di Pengaturan, atau masukkan kode secara manual.",
-        "permission",
-      );
+      return new UserError(t("scan.denied"), "permission");
     }
     if (["NotFoundError", "DevicesNotFoundError", "OverconstrainedError"].includes(name)) {
-      return new UserError("Kamera tidak ditemukan di perangkat ini. Masukkan kode secara manual.");
+      return new UserError(t("scan.notFound"));
     }
     if (["NotReadableError", "TrackStartError", "AbortError"].includes(name)) {
-      return new UserError("Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.");
+      return new UserError(t("scan.busy"));
     }
     const detail = (error as { message?: string } | null)?.message;
-    return new UserError(detail ? `Kamera tidak bisa dibuka: ${detail}` : "Kamera tidak bisa dibuka.");
+    return new UserError(detail ? t("scan.failedDetail", { detail }) : t("scan.failed"));
   }
 
   async function openCamera(): Promise<MediaStream> {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new UserError("Kamera tidak tersedia di aplikasi ini. Masukkan kode secara manual.");
+      throw new UserError(t("scan.unavailable"));
     }
     try {
       return await navigator.mediaDevices.getUserMedia({
@@ -89,7 +88,7 @@
             scanner.finish(text);
             return;
           }
-          showHint("QR ini bukan kode OneType. Arahkan ke QR di layar pengirim.");
+          showHint(t("scan.foreign"));
         }
         timer = window.setTimeout(tick, INTERVAL);
       };
@@ -114,7 +113,13 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-[100] overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Pindai QR">
+<div
+  class="fixed inset-0 z-[100] overflow-hidden bg-black text-white"
+  role="dialog"
+  aria-modal="true"
+  aria-label={t("scan.label")}
+  transition:fade={{ duration: 200 }}
+>
   <video
     bind:this={video}
     class="absolute inset-0 h-full w-full object-cover"
@@ -125,20 +130,31 @@
   ></video>
   <div class="absolute inset-0 flex flex-col items-center justify-between px-6 py-10">
     <p class="relative z-10 rounded-full bg-black/60 px-4 py-2 text-center text-sm">
-      {ready ? "Arahkan kamera ke kode QR di perangkat pengirim" : "Membuka kamera..."}
+      {ready ? t("scan.aim") : t("scan.opening")}
     </p>
-    <div class="ot-scan-frame aspect-square w-64 max-w-[80vw] rounded-3xl border-2 border-white/90"></div>
+    <div class="ot-scan-frame relative aspect-square w-64 max-w-[80vw] overflow-hidden rounded-3xl border-2 border-white/90">
+      {#if ready}
+        <span class="ot-scan-line" aria-hidden="true" in:fade></span>
+      {/if}
+    </div>
     <div class="relative z-10 flex flex-col items-center gap-3">
       {#if hint}
-        <p class="rounded-full bg-amber-400 px-4 py-2 text-center text-xs font-medium text-zinc-950" role="status">{hint}</p>
+        <p
+          class="rounded-full bg-amber-400 px-4 py-2 text-center text-xs font-medium text-zinc-950"
+          role="status"
+          in:fly={{ y: 10, duration: 200 }}
+          out:fade={{ duration: 150 }}
+        >
+          {hint}
+        </p>
       {/if}
       <button
         type="button"
-        class="flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-zinc-900 shadow-lg"
+        class="ot-press flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-zinc-900 shadow-lg"
         onclick={() => scanner.cancel()}
       >
         <Icon name="x" class="h-4 w-4" />
-        Batal
+        {t("common.cancel")}
       </button>
     </div>
   </div>

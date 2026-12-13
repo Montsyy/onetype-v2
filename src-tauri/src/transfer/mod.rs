@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
 
 use crate::error::{AppError, AppResult};
+use crate::i18n::{pick, tr};
 use crate::storage::StorageState;
 use client::{ReceiveEvent, ReceiveRequest, ReceiveResult};
 use discovery::Advertiser;
@@ -107,9 +108,12 @@ fn default_device_name() -> String {
 }
 
 fn active_dir(storage: &StorageState) -> AppResult<PathBuf> {
-    storage
-        .current()
-        .ok_or_else(|| AppError::invalid("Folder penyimpanan belum dipilih."))
+    storage.current().ok_or_else(|| {
+        AppError::invalid(pick(
+            "Folder penyimpanan belum dipilih.",
+            "No storage folder has been chosen yet.",
+        ))
+    })
 }
 
 fn target_dir(root: &Path, folder: Option<&str>) -> AppResult<PathBuf> {
@@ -120,26 +124,40 @@ fn target_dir(root: &Path, folder: Option<&str>) -> AppResult<PathBuf> {
         .filter(|p| !p.is_empty())
     {
         if matches!(part, "." | "..") || part.contains(['\\', ':']) || part.starts_with('.') {
-            return Err(AppError::invalid("Folder tujuan tidak valid."));
+            return Err(AppError::invalid(pick(
+                "Folder tujuan tidak valid.",
+                "The destination folder is not valid.",
+            )));
         }
         target.push(part);
     }
     let canonical_root = fs::canonicalize(root)?;
-    let canonical = fs::canonicalize(&target)
-        .map_err(|_| AppError::invalid("Folder tujuan tidak ditemukan."))?;
+    let canonical = fs::canonicalize(&target).map_err(|_| {
+        AppError::invalid(pick(
+            "Folder tujuan tidak ditemukan.",
+            "The destination folder was not found.",
+        ))
+    })?;
     if !canonical.starts_with(&canonical_root) || !canonical.is_dir() {
-        return Err(AppError::invalid("Folder tujuan tidak valid."));
+        return Err(AppError::invalid(pick(
+            "Folder tujuan tidak valid.",
+            "The destination folder is not valid.",
+        )));
     }
     Ok(target)
 }
 
 fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
     if paths.is_empty() {
-        return Err(AppError::invalid("Pilih minimal satu file untuk dikirim."));
+        return Err(AppError::invalid(pick(
+            "Pilih minimal satu file untuk dikirim.",
+            "Choose at least one file to send.",
+        )));
     }
     if paths.len() > MAX_FILES {
-        return Err(AppError::invalid(format!(
-            "Maksimal {MAX_FILES} file dalam sekali kirim."
+        return Err(AppError::invalid(tr!(
+            "Maksimal {MAX_FILES} file dalam sekali kirim.",
+            "You can send at most {MAX_FILES} files at once."
         )));
     }
     let root = fs::canonicalize(dir)?;
@@ -149,9 +167,10 @@ fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
     for raw in paths {
         let path = fs::canonicalize(raw)?;
         if !path.starts_with(&root) || path == root {
-            return Err(AppError::invalid(
+            return Err(AppError::invalid(pick(
                 "Hanya file di folder penyimpanan aktif yang bisa dikirim.",
-            ));
+                "Only files in the active storage folder can be sent.",
+            )));
         }
         if !seen.insert(path.clone()) {
             continue;
@@ -161,22 +180,30 @@ fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         if note_extension(&name).is_none() {
-            return Err(AppError::invalid(
+            return Err(AppError::invalid(pick(
                 "Hanya file .md dan .txt yang bisa dikirim.",
-            ));
+                "Only .md and .txt files can be sent.",
+            )));
         }
         let meta = fs::metadata(&path)?;
         if !meta.is_file() {
-            return Err(AppError::invalid(format!("\"{name}\" bukan file.")));
+            return Err(AppError::invalid(tr!(
+                "\"{name}\" bukan file.",
+                "\"{name}\" is not a file."
+            )));
         }
         if meta.len() > MAX_FILE_SIZE {
-            return Err(AppError::invalid(format!(
-                "\"{name}\" melebihi batas 10 MB per file."
+            return Err(AppError::invalid(tr!(
+                "\"{name}\" melebihi batas 10 MB per file.",
+                "\"{name}\" exceeds the 10 MB per-file limit."
             )));
         }
         total += meta.len();
         if total > MAX_TOTAL_SIZE {
-            return Err(AppError::invalid("Total ukuran file melebihi batas 50 MB."));
+            return Err(AppError::invalid(pick(
+                "Total ukuran file melebihi batas 50 MB.",
+                "The total file size exceeds the 50 MB limit.",
+            )));
         }
         let folder = path
             .parent()
@@ -209,13 +236,19 @@ pub async fn transfer_start_send(
     let dir = active_dir(&storage)?;
     let files = tauri::async_runtime::spawn_blocking(move || load_outgoing(&dir, &paths))
         .await
-        .map_err(|_| AppError::transfer("Gagal membaca file yang akan dikirim."))??;
+        .map_err(|_| {
+            AppError::transfer(pick(
+                "Gagal membaca file yang akan dikirim.",
+                "Failed to read the files to send.",
+            ))
+        })??;
 
     let ips: Vec<Ipv4Addr> = network::local_addrs().into_iter().map(|a| a.ip).collect();
     let Some(primary) = ips.first().copied() else {
-        return Err(AppError::transfer(
+        return Err(AppError::transfer(pick(
             "Perangkat belum terhubung ke jaringan lokal. Sambungkan ke Wi-Fi atau aktifkan hotspot.",
-        ));
+            "This device is not connected to a local network. Connect to Wi-Fi or turn on a hotspot.",
+        )));
     };
 
     state.stop_send();
@@ -291,8 +324,12 @@ pub async fn transfer_receive(
     folder: Option<String>,
 ) -> AppResult<ReceiveResult> {
     let dir = target_dir(&active_dir(&storage)?, folder.as_deref())?;
-    let code = normalize_code(&code)
-        .ok_or_else(|| AppError::invalid("Kode harus berupa 6 digit angka."))?;
+    let code = normalize_code(&code).ok_or_else(|| {
+        AppError::invalid(pick(
+            "Kode harus berupa 6 digit angka.",
+            "The code must be 6 digits.",
+        ))
+    })?;
     let local = network::local_addrs();
     let mut hosts: Vec<Ipv4Addr> = hosts
         .unwrap_or_default()

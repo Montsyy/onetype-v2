@@ -4,6 +4,7 @@ export type SortMode = "modified" | "name";
 export type ViewMode = "edit" | "split" | "preview";
 export type ThemePreference = "system" | "light" | "dark";
 export type EditorFont = "mono" | "sans";
+export type Language = "id" | "en";
 
 export interface SettingsData {
   storageDir: string | null;
@@ -16,10 +17,24 @@ export interface SettingsData {
   lineNumbers: boolean;
   expandedFolders: string[];
   autoImportDownloads: boolean;
+  language: Language;
+  animations: boolean;
+  rootNotesCollapsed: boolean;
+  searchCaseSensitive: boolean;
+  searchWholeWord: boolean;
+  searchRegexp: boolean;
 }
 
 export const FONT_SIZE_MIN = 12;
 export const FONT_SIZE_MAX = 24;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 const DEFAULTS: SettingsData = {
   storageDir: null,
@@ -32,6 +47,12 @@ const DEFAULTS: SettingsData = {
   lineNumbers: false,
   expandedFolders: [],
   autoImportDownloads: true,
+  language: "id",
+  animations: !prefersReducedMotion(),
+  rootNotesCollapsed: false,
+  searchCaseSensitive: false,
+  searchWholeWord: false,
+  searchRegexp: false,
 };
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -52,6 +73,12 @@ class Settings {
   lineNumbers = $state(DEFAULTS.lineNumbers);
   expandedFolders = $state<string[]>([]);
   autoImportDownloads = $state(DEFAULTS.autoImportDownloads);
+  language = $state<Language>(DEFAULTS.language);
+  animations = $state(DEFAULTS.animations);
+  rootNotesCollapsed = $state(DEFAULTS.rootNotesCollapsed);
+  searchCaseSensitive = $state(DEFAULTS.searchCaseSensitive);
+  searchWholeWord = $state(DEFAULTS.searchWholeWord);
+  searchRegexp = $state(DEFAULTS.searchRegexp);
 
   async load(): Promise<void> {
     const entries = await Promise.all(
@@ -71,6 +98,12 @@ class Settings {
       ? raw.expandedFolders.filter((item): item is string => typeof item === "string")
       : [];
     this.autoImportDownloads = raw.autoImportDownloads !== false;
+    this.language = oneOf(raw.language, ["id", "en"], DEFAULTS.language);
+    this.animations = typeof raw.animations === "boolean" ? raw.animations : DEFAULTS.animations;
+    this.rootNotesCollapsed = raw.rootNotesCollapsed === true;
+    this.searchCaseSensitive = raw.searchCaseSensitive === true;
+    this.searchWholeWord = raw.searchWholeWord === true;
+    this.searchRegexp = raw.searchRegexp === true;
     const size = Number(raw.fontSize);
     this.fontSize = Number.isFinite(size)
       ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))

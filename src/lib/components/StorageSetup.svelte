@@ -2,9 +2,13 @@
   import { onMount } from "svelte";
   import { defaultStoragePath, internalStoragePath, pickStorageFolder } from "../api/storage";
   import { toAppError } from "../errors";
+  import { LANGUAGES, t } from "../i18n/i18n.svelte";
+  import { fade, fly, withViewTransition } from "../motion";
   import { androidBridge, hasAllFilesAccess, isAndroid, onAndroidEvent } from "../platform";
+  import { settings, type Language } from "../stores/settings.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import Icon from "./Icon.svelte";
+  import Segmented from "./Segmented.svelte";
 
   let {
     current = null,
@@ -81,28 +85,48 @@
   }
 
   const needsAccess = $derived(isAndroid && !hasAccess);
+
+  function setLanguage(language: Language) {
+    if (language === settings.language) return;
+    withViewTransition(() => void settings.update("language", language, true));
+  }
 </script>
 
-<div class="flex h-full items-start justify-center overflow-y-auto p-4 sm:items-center">
+<div class="flex h-full items-start justify-center overflow-y-auto p-4 sm:items-center" in:fade={{ duration: 200 }}>
   <div class="w-full max-w-lg py-6">
-    <div class="mb-6 flex items-center gap-3">
+    <div class="mb-6 flex justify-end" in:fly|global={{ y: -8, duration: 260 }}>
+      <div class="w-48">
+        <Segmented
+          options={LANGUAGES}
+          value={settings.language}
+          onchange={setLanguage}
+          label={t("settings.language")}
+          size="sm"
+        />
+      </div>
+    </div>
+
+    <div class="mb-6 flex items-center gap-3" in:fly|global={{ y: 12, duration: 300 }}>
       <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
         <Icon name="folder" />
       </div>
       <div>
-        <h1 class="text-lg font-semibold">Folder penyimpanan</h1>
-        <p class="text-sm text-zinc-500">Semua file .md dan .txt disimpan di folder lokal pilihan Anda.</p>
+        <h1 class="text-lg font-semibold">{t("setup.title")}</h1>
+        <p class="text-sm text-zinc-500">{t("setup.subtitle")}</p>
       </div>
     </div>
 
     {#if current}
       <p class="mb-4 truncate rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400" title={current}>
-        Saat ini: {current}
+        {t("setup.current", { path: current })}
       </p>
     {/if}
 
     {#if shownError}
-      <div class="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+      <div
+        class="ot-shake mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
+        in:fade
+      >
         <Icon name="alert" class="mt-0.5 h-4 w-4 shrink-0" />
         <span>{shownError}</span>
       </div>
@@ -113,16 +137,14 @@
         <div class="flex gap-3">
           <Icon name="shield" class="h-5 w-5 shrink-0 text-amber-600" />
           <div class="text-sm">
-            <p class="font-medium text-amber-900 dark:text-amber-200">Izin "Akses semua file" diperlukan</p>
-            <p class="mt-1 text-amber-800 dark:text-amber-300/80">
-              Agar OneType bisa membaca dan menulis di folder mana pun. Aktifkan izinnya, lalu kembali ke aplikasi.
-            </p>
+            <p class="font-medium text-amber-900 dark:text-amber-200">{t("setup.permissionTitle")}</p>
+            <p class="mt-1 text-amber-800 dark:text-amber-300/80">{t("setup.permissionBody")}</p>
             <button
               type="button"
-              class="mt-3 rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700"
+              class="ot-press mt-3 rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700"
               onclick={requestAccess}
             >
-              {awaitingPermission ? "Buka pengaturan lagi" : "Berikan izin"}
+              {awaitingPermission ? t("setup.permissionAgain") : t("setup.permissionGrant")}
             </button>
           </div>
         </div>
@@ -132,26 +154,28 @@
     <div class="space-y-2">
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-xl bg-sky-600 px-4 py-3 text-left text-white hover:bg-sky-700 disabled:opacity-50"
+        class="ot-press ot-lift flex w-full items-center gap-3 rounded-xl bg-sky-600 px-4 py-3 text-left text-white hover:bg-sky-700 disabled:opacity-50"
         onclick={pick}
         disabled={busy}
+        in:fly|global={{ y: 16, duration: 320, delay: 60 }}
       >
         <Icon name="folder" />
         <span class="flex-1">
-          <span class="block font-medium">Pilih folder...</span>
-          <span class="block text-xs text-sky-100">Folder mana pun di perangkat ini</span>
+          <span class="block font-medium">{t("setup.pick")}</span>
+          <span class="block text-xs text-sky-100">{t("setup.pickHint")}</span>
         </span>
       </button>
 
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+        class="ot-press ot-lift flex w-full items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
         onclick={() => use(defaultPath)}
         disabled={busy || !defaultPath || needsAccess}
+        in:fly|global={{ y: 16, duration: 320, delay: 120 }}
       >
         <Icon name="file" />
         <span class="min-w-0 flex-1">
-          <span class="block font-medium">Gunakan folder default</span>
+          <span class="block font-medium">{t("setup.useDefault")}</span>
           <span class="block truncate text-xs text-zinc-500" title={defaultPath}>{defaultPath || "..."}</span>
         </span>
       </button>
@@ -159,14 +183,15 @@
       {#if isAndroid}
         <button
           type="button"
-          class="flex w-full items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+          class="ot-press ot-lift flex w-full items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
           onclick={() => use(internalPath)}
           disabled={busy || !internalPath}
+          in:fly|global={{ y: 16, duration: 320, delay: 180 }}
         >
           <Icon name="phone" />
           <span class="min-w-0 flex-1">
-            <span class="block font-medium">Penyimpanan internal aplikasi</span>
-            <span class="block text-xs text-zinc-500">Tanpa izin tambahan. File ikut terhapus saat aplikasi di-uninstall.</span>
+            <span class="block font-medium">{t("setup.internal")}</span>
+            <span class="block text-xs text-zinc-500">{t("setup.internalHint")}</span>
           </span>
         </button>
       {/if}
@@ -176,11 +201,11 @@
       <div class="mt-6 flex justify-end">
         <button
           type="button"
-          class="rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          class="ot-press rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
           onclick={oncancel}
           disabled={busy}
         >
-          Batal
+          {t("common.cancel")}
         </button>
       </div>
     {/if}

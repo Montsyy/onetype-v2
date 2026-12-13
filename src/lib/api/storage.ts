@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { appDataDir, documentDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
+import { t } from "../i18n/i18n.svelte";
 import { androidBridge, isAndroid, pickAndroidFolder } from "../platform";
 
 export interface StorageDir {
@@ -22,7 +23,7 @@ export async function pickStorageFolder(current?: string | null): Promise<string
     recursive: true,
     canCreateDirectories: true,
     defaultPath: current ?? undefined,
-    title: "Pilih folder penyimpanan",
+    title: t("setup.pickTitle"),
   });
   return typeof selected === "string" ? selected : null;
 }

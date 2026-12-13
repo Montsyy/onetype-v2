@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { t } from "../i18n/i18n.svelte";
+  import { fade, sheet } from "../motion";
   import { confirmation } from "../stores/confirm.svelte";
   import Icon from "./Icon.svelte";
 
@@ -21,9 +23,10 @@
 
 {#if confirmation.current}
   {@const request = confirmation.current}
-  <div class="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation">
+  <div class="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" transition:fade>
     <div
       class="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-zinc-900"
+      transition:sheet
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-title"
@@ -44,19 +47,19 @@
         <button
           bind:this={cancelButton}
           type="button"
-          class="rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          class="ot-press rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
           onclick={() => confirmation.answer(false)}
         >
-          {request.cancelLabel ?? "Batal"}
+          {request.cancelLabel ?? t("common.cancel")}
         </button>
         <button
           type="button"
-          class="rounded-lg px-4 py-2 text-sm font-medium text-white {request.danger
+          class="ot-press rounded-lg px-4 py-2 text-sm font-medium text-white {request.danger
             ? 'bg-red-600 hover:bg-red-700'
             : 'bg-sky-600 hover:bg-sky-700'}"
           onclick={() => confirmation.answer(true)}
         >
-          {request.confirmLabel ?? "Lanjutkan"}
+          {request.confirmLabel ?? t("common.continue")}
         </button>
       </div>
     </div>

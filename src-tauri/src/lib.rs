@@ -1,4 +1,5 @@
 mod error;
+mod i18n;
 mod import;
 mod storage;
 mod transfer;
@@ -12,6 +13,7 @@ pub fn run() {
         .manage(storage::StorageState::default())
         .manage(transfer::TransferState::default())
         .invoke_handler(tauri::generate_handler![
+            i18n::app_set_locale,
             storage::storage_activate,
             storage::storage_scan,
             import::import_md_from_downloads,
