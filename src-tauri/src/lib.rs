@@ -1,22 +1,48 @@
 mod error;
 mod i18n;
 mod import;
+mod open;
 mod storage;
 mod transfer;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+        open::queue(
+            app,
+            args.get(1..).unwrap_or_default(),
+            std::path::Path::new(&cwd),
+        );
+        if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(storage::StorageState::default())
         .manage(transfer::TransferState::default())
+        .manage(open::OpenState::default())
+        .setup(|_app| {
+            #[cfg(desktop)]
+            {
+                let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+                let cwd = std::env::current_dir().unwrap_or_default();
+                open::queue(_app.handle(), &args, &cwd);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             i18n::app_set_locale,
             storage::storage_activate,
             storage::storage_scan,
             import::import_md_from_downloads,
+            open::take_pending_opens,
             transfer::transfer_start_send,
             transfer::transfer_stop_send,
             transfer::transfer_receive,

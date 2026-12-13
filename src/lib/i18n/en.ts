@@ -15,6 +15,8 @@ export const en: Messages = {
   "common.save": "Save",
 
   "app.closeFile": "Close file",
+  "app.external": "External",
+  "app.externalHint": "File outside the storage folder: {path}",
   "app.closeList": "Close file list",
   "app.emptyHint": "Pick a file from the list or create a new one.",
   "app.hideList": "Hide file list",
@@ -37,6 +39,14 @@ export const en: Messages = {
   "view.backToEditor": "Back to editor",
   "view.editorRegion": "Editor",
   "view.previewRegion": "Preview",
+  "open.imported": "Copied to your OneType folder: {name}",
+  "open.importedMany": "{count} files copied to your OneType folder",
+  "open.tooLarge": "\"{name}\" is too large to open (10 MB max).",
+  "open.unreadable": "Couldn't read \"{name}\".",
+  "open.binary": "\"{name}\" isn't a text file.",
+  "open.failed": "Couldn't open \"{name}\": {error}",
+  "open.sharedName": "Shared note",
+  "open.unnamed": "Unnamed file",
 
   "outline.title": "Outline",
   "outline.empty": "No headings yet. Lines that start with # will show up here.",
