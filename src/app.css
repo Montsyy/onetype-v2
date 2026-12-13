@@ -8,7 +8,8 @@
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Roboto Mono", "Droid Sans Mono", monospace;
 }
 
-:root {
+:root,
+#ot-print {
   --ot-fg: #18181b;
   --ot-muted: #71717a;
   --ot-mark: #a1a1aa;
@@ -66,6 +67,53 @@ body {
   overscroll-behavior: none;
 }
 
+#ot-print {
+  display: none;
+}
+
+@page {
+  margin: 16mm 14mm;
+}
+
+@media print {
+  html,
+  body,
+  #app {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body {
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body > :not(#ot-print) {
+    display: none !important;
+  }
+  #ot-print {
+    display: block;
+    color: #18181b;
+    color-scheme: light;
+  }
+  #ot-print .ot-plain {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: 10.5pt;
+    line-height: 1.55;
+  }
+  #ot-print :is(pre, code) {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  #ot-print :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  #ot-print :is(pre, blockquote, table, img, figure) {
+    break-inside: avoid;
+  }
+}
+
 .ot-scan-frame {
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
 }
@@ -121,13 +169,22 @@ body {
   @apply inline-block rounded border border-dashed border-zinc-300 px-2 py-1 text-xs text-zinc-500 dark:border-zinc-700;
 }
 
-.ot-preview li:has(> input[type="checkbox"]) {
+.ot-preview li:has(> input[type="checkbox"]),
+.ot-preview li:has(> p:first-child > input[type="checkbox"]:first-child) {
   list-style: none;
   margin-left: -1.25em;
 }
-.ot-preview li > input[type="checkbox"] {
+.ot-preview li > input[type="checkbox"],
+.ot-preview li > p:first-child > input[type="checkbox"]:first-child {
   margin: 0 0.5em 0 0;
   vertical-align: middle;
+  width: 1.05em;
+  height: 1.05em;
+  accent-color: var(--ot-link);
+}
+.ot-preview input[type="checkbox"][data-task]:not(:disabled) {
+  cursor: pointer;
+  touch-action: manipulation;
 }
 .ot-preview table {
   display: block;

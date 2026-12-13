@@ -15,6 +15,7 @@
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
+  import { dragName, dragSource, TreeDrag, type DragItem } from "./treeDrag.svelte";
 
   let {
     oncreate,
@@ -46,6 +47,42 @@
   const rootNotes = $derived(workspace.noteChildren.get("") ?? []);
   const rootCollapsed = $derived(settings.rootNotesCollapsed);
   const rootSelected = $derived(workspace.currentFolder === "");
+
+  const drag = new TreeDrag({
+    enabled: () => !searching && workspace.folders.length > 0,
+    resolve: (key) => {
+      if (key.startsWith("n:")) {
+        const note = workspace.notes.find((item) => item.path === key.slice(2));
+        return note ? { kind: "note", note } : null;
+      }
+      const folder = workspace.folders.find((item) => item.rel === key.slice(2));
+      return folder ? { kind: "folder", folder } : null;
+    },
+    drop: (item, target) => void dropTo(item, target),
+    expand: (rel) => void workspace.setExpanded(rel, true),
+    start: () => (menuFor = null),
+  });
+
+  const ghostLeft = $derived(Math.max(8, drag.x + (drag.touch ? -24 : 14)));
+  const ghostTop = $derived(Math.max(8, drag.y + (drag.touch ? -76 : 14)));
+
+  function isDragged(key: string): boolean {
+    const item = drag.item;
+    if (!item) return false;
+    return item.kind === "note" ? key === `n:${item.note.path}` : key === `f:${item.folder.rel}`;
+  }
+
+  async function dropTo(item: DragItem, target: string) {
+    try {
+      if (item.kind === "note") await workspace.moveNote(item.note, target);
+      else await workspace.moveFolder(item.folder, target);
+      toasts.show(t("move.done", { name: dragName(item), folder: workspace.folderLabel(target) }), "success");
+    } catch (error) {
+      toasts.show(errorMessage(error), "error");
+    }
+  }
+
+  const dropHighlight = "bg-sky-50 ring-2 ring-sky-400 dark:bg-sky-950/50 dark:ring-sky-500";
 
   async function open(note: NoteEntry) {
     menuFor = null;
@@ -170,9 +207,11 @@
   {@const key = `n:${note.path}`}
   <li role="treeitem" aria-selected={isActive} in:slide={{ duration: 180 }}>
     <div
-      class="group relative flex items-center rounded-lg transition-colors duration-150 {isActive
+      data-drag={key}
+      data-drop={note.folder}
+      class="group relative flex items-center rounded-lg transition-[background-color,opacity] duration-150 {isActive
         ? 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-100'
-        : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'}"
+        : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'} {isDragged(key) ? 'opacity-40' : ''}"
     >
       <button
         type="button"
@@ -212,8 +251,19 @@
   {@const expanded = workspace.expanded.has(folder.rel)}
   {@const selected = workspace.currentFolder === folder.rel}
   {@const key = `f:${folder.rel}`}
-  <li role="treeitem" aria-expanded={expanded} aria-selected={selected} in:slide={{ duration: 180 }}>
+  <li
+    role="treeitem"
+    aria-expanded={expanded}
+    aria-selected={selected}
+    data-drop={folder.rel}
+    data-collapsed={expanded ? undefined : ""}
+    class="rounded-lg transition-[background-color,box-shadow,opacity] duration-150 {drag.target === folder.rel
+      ? dropHighlight
+      : ''} {isDragged(key) ? 'opacity-40' : ''}"
+    in:slide={{ duration: 180 }}
+  >
     <div
+      data-drag={key}
       class="group relative flex items-center rounded-lg transition-colors duration-150 {selected
         ? 'bg-zinc-200/80 dark:bg-zinc-800'
         : 'hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70'}"
@@ -291,7 +341,21 @@
     </button>
   </div>
 
-  <div class="space-y-2 px-3 py-3">
+  <div class="relative space-y-2 px-3 py-3">
+    {#if drag.item && dragSource(drag.item) !== ""}
+      <div
+        data-drop=""
+        data-testid="drop-root"
+        class="absolute inset-2 z-10 m-0 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 text-center text-sm font-medium transition-colors duration-150 {drag.target ===
+        ''
+          ? 'border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-200'
+          : 'border-zinc-300 bg-zinc-50 text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'}"
+        transition:fade={{ duration: 120 }}
+      >
+        <Icon name="files" class="h-4 w-4 shrink-0" />
+        {t("sidebar.dropRoot")}
+      </div>
+    {/if}
     <div class="relative">
       <Icon name="search" class="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
       <input
@@ -350,7 +414,13 @@
     </div>
   </div>
 
-  <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-4" role="tree" aria-label={t("sidebar.treeLabel")} data-testid="file-tree">
+  <ul
+    class="min-h-0 flex-1 overflow-y-auto px-2 pb-4 select-none [-webkit-touch-callout:none]"
+    role="tree"
+    aria-label={t("sidebar.treeLabel")}
+    data-testid="file-tree"
+    {@attach drag.attach}
+  >
     {#if searching}
       {#each workspace.visibleNotes as note (note.path)}
         {@render noteRow(note, 0, true)}
@@ -366,7 +436,14 @@
         {@render folderRow(folder, 0)}
       {/each}
       {#if rootNotes.length > 0 && rootFolders.length > 0}
-        <li role="treeitem" aria-expanded={!rootCollapsed} aria-selected={rootSelected} class="mt-1" data-testid="root-group">
+        <li
+          role="treeitem"
+          aria-expanded={!rootCollapsed}
+          aria-selected={rootSelected}
+          class="mt-1 rounded-lg transition-[background-color,box-shadow] duration-150 {drag.target === '' ? dropHighlight : ''}"
+          data-testid="root-group"
+          data-drop=""
+        >
           <div
             class="group flex items-center rounded-lg transition-colors duration-150 {rootSelected
               ? 'bg-zinc-200/80 dark:bg-zinc-800'
@@ -405,3 +482,25 @@
     {/if}
   </ul>
 </div>
+
+{#if drag.item}
+  {@const item = drag.item}
+  <div
+    class="pointer-events-none fixed z-50 flex max-w-64 items-center gap-2.5 rounded-lg border border-sky-200 bg-white px-3 py-2 shadow-xl dark:border-sky-800 dark:bg-zinc-900"
+    style:left="{ghostLeft}px"
+    style:top="{ghostTop}px"
+    data-testid="drag-ghost"
+    in:pop={{ start: 0.9, y: 6 }}
+  >
+    <Icon
+      name={item.kind === "folder" ? "folder" : item.note.kind === "md" ? "markdown" : "file"}
+      class="h-4 w-4 shrink-0 {item.kind === 'folder' ? 'text-amber-500' : 'text-sky-600'}"
+    />
+    <span class="min-w-0">
+      <span class="block truncate text-sm font-medium">{dragName(item)}</span>
+      <span class="block truncate text-[11px] {drag.target === null ? 'text-zinc-500' : 'text-sky-700 dark:text-sky-300'}">
+        {drag.target === null ? t("sidebar.dragHint") : t("sidebar.dropInto", { folder: workspace.folderLabel(drag.target) })}
+      </span>
+    </span>
+  </div>
+{/if}

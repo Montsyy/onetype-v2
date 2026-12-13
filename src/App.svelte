@@ -11,6 +11,7 @@
   } from "./lib/api/notes";
   import { openEditorSearch } from "./lib/editor/search.svelte";
   import { errorMessage } from "./lib/errors";
+  import { exportHtml, printNote } from "./lib/export";
   import { initLanguage, syncBackendLocale, t } from "./lib/i18n/i18n.svelte";
   import { drawer, fade, scale } from "./lib/motion";
   import { isAndroid, onAndroidEvent } from "./lib/platform";
@@ -25,7 +26,9 @@
   import Icon from "./lib/components/Icon.svelte";
   import MoveDialog from "./lib/components/MoveDialog.svelte";
   import NameDialog from "./lib/components/NameDialog.svelte";
+  import NoteMenu from "./lib/components/NoteMenu.svelte";
   import NoteView from "./lib/components/NoteView.svelte";
+  import OutlineMenu from "./lib/components/OutlineMenu.svelte";
   import ReceiveDialog from "./lib/components/ReceiveDialog.svelte";
   import ScanOverlay from "./lib/components/ScanOverlay.svelte";
   import Segmented, { type SegmentOption } from "./lib/components/Segmented.svelte";
@@ -52,6 +55,8 @@
   let splitCapable = $state(true);
   let sidebarOpen = $state(true);
   let dialog = $state<DialogState | null>(null);
+  let outlineOpen = $state(false);
+  let exporting = $state(false);
   let lastRefresh = 0;
 
   const saveLabels = $derived<Record<SaveState, string>>({
@@ -79,6 +84,11 @@
 
   $effect(() => {
     document.documentElement.classList.toggle("ot-reduce-motion", !settings.animations);
+  });
+
+  $effect(() => {
+    void workspace.active?.path;
+    outlineOpen = false;
   });
 
   function setViewMode(mode: ViewMode) {
@@ -130,6 +140,33 @@
     else toasts.show(workspace.saveError ?? t("save.error"), "error");
   }
 
+  async function printActive() {
+    const note = workspace.active;
+    if (!note || exporting) return;
+    exporting = true;
+    try {
+      await printNote(note, workspace.content, workspace.dir?.path ?? null);
+    } catch (error) {
+      toasts.show(t("note.printFailed", { error: errorMessage(error) }), "error");
+    } finally {
+      exporting = false;
+    }
+  }
+
+  async function exportActive() {
+    const note = workspace.active;
+    if (!note || exporting) return;
+    exporting = true;
+    try {
+      const saved = await exportHtml(note, workspace.content, workspace.dir?.path ?? null, settings.language);
+      if (saved) toasts.show(t("note.exported", { name: saved }), "success", 5000);
+    } catch (error) {
+      toasts.show(t("note.exportFailed", { error: errorMessage(error) }), "error");
+    } finally {
+      exporting = false;
+    }
+  }
+
   async function submitName(base: string, kind: NoteKind, folder: string) {
     const current = dialog;
     if (!current) return;
@@ -173,6 +210,9 @@
     } else if (key === "0") {
       event.preventDefault();
       changeFontSize(null);
+    } else if (key === "p" && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      void printActive();
     } else if ((key === "f" || key === "h") && !event.shiftKey && !event.altKey && !event.defaultPrevented && !dialog) {
       if (openEditorSearch(key === "h")) event.preventDefault();
     }
@@ -273,7 +313,7 @@
       onterms={() => (dialog = { type: "about", tab: "terms" })}
     />
   {:else}
-    <header class="flex h-12 shrink-0 items-center gap-1 border-b border-zinc-200 px-2 dark:border-zinc-800" in:fade={{ duration: 200 }}>
+    <header class="relative flex h-12 shrink-0 items-center gap-1 border-b border-zinc-200 px-2 dark:border-zinc-800" in:fade={{ duration: 200 }}>
       <button
         type="button"
         class="ot-press rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -349,6 +389,19 @@
             {/key}
           </button>
         {/if}
+      {/if}
+
+      {#if workspace.active}
+        {#if isMarkdown}
+          <OutlineMenu bind:open={outlineOpen} mode={viewMode} button={wide} />
+        {/if}
+        <NoteMenu
+          outline={isMarkdown && !wide}
+          busy={exporting}
+          onoutline={() => (outlineOpen = true)}
+          onprint={printActive}
+          onexport={exportActive}
+        />
       {/if}
 
       <SettingsMenu onabout={() => (dialog = { type: "about", tab: "terms" })} />

@@ -11,8 +11,11 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -167,6 +170,17 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  private fun printPage(title: String) {
+    runOnUiThread {
+      val view = webView ?: return@runOnUiThread
+      val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return@runOnUiThread
+      val name = title.ifBlank { "OneType" }
+      runCatching {
+        manager.print(name, view.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
+      }
+    }
+  }
+
   private fun deviceName(): String {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
       val name = runCatching {
@@ -215,6 +229,14 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun setDarkTheme(dark: Boolean) {
       runOnUiThread { applySystemBars(dark) }
+    }
+
+    @JavascriptInterface
+    fun printPage(title: String) = this@MainActivity.printPage(title)
+
+    @JavascriptInterface
+    fun haptic() {
+      runOnUiThread { webView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
   }
 

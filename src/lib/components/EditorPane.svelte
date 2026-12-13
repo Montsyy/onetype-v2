@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { NoteEditor } from "../editor/codemirror";
   import { runFormat, type FormatAction } from "../editor/commands";
-  import { clearSearchTarget, setSearchTarget } from "../editor/search.svelte";
+  import { registerEditor } from "../editor/active";
   import { t, type MessageKey } from "../i18n/i18n.svelte";
   import { animateIn } from "../motion";
   import { settings } from "../stores/settings.svelte";
@@ -66,9 +66,9 @@
         ),
     );
     editor = instance;
-    setSearchTarget(instance.view);
+    const unregister = registerEditor(instance.view);
     return () => {
-      clearSearchTarget(instance.view);
+      unregister();
       instance.destroy();
       editor = null;
     };

@@ -8,6 +8,8 @@ export interface AndroidBridge {
   setDarkTheme(dark: boolean): void;
   deviceName(): string;
   openAppSettings(): void;
+  haptic?(): void;
+  printPage?(title: string): void;
 }
 
 declare global {
