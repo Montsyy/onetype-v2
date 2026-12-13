@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { activeEditor, registerPreview } from "../editor/active";
   import { classifyLink, renderMarkdown } from "../editor/preview";
   import { t } from "../i18n/i18n.svelte";
   import { animateIn } from "../motion";
@@ -12,6 +13,9 @@
   let renderId = 0;
   let rendered = $state(false);
   let shownVersion = -1;
+  let shownSource: string | null = null;
+
+  $effect(() => registerPreview(container));
 
   $effect(() => {
     const text = source;
@@ -22,9 +26,16 @@
     const timer = setTimeout(
       async () => {
         try {
-          const fragment = await renderMarkdown(text, dir);
+          const fragment = await renderMarkdown(text, dir, { tasks: true });
           if (id !== renderId) return;
+          const focused = document.activeElement;
+          const focusTask =
+            focused instanceof HTMLInputElement && article.contains(focused) ? focused.dataset.taskIndex : undefined;
           article.replaceChildren(fragment);
+          shownSource = text;
+          if (focusTask !== undefined) {
+            article.querySelector<HTMLInputElement>(`input[data-task-index="${focusTask}"]`)?.focus({ preventScroll: true });
+          }
           if (rendered && version !== shownVersion) {
             animateIn(article, [
               { opacity: 0, transform: "translateY(6px)" },
@@ -48,9 +59,30 @@
     container.scrollTop = Math.round(scrollRatio * max);
   });
 
+  function toggleTask(box: HTMLInputElement, event: MouseEvent) {
+    const position = Number(box.dataset.task);
+    const view = activeEditor();
+    const marker = view?.state.sliceDoc(position, position + 3) ?? "";
+    if (!view || shownSource !== workspace.content || !/^\[[ xX]\]$/.test(marker)) {
+      event.preventDefault();
+      return;
+    }
+    if ((marker[1] !== " ") === box.checked) return;
+    view.dispatch({
+      changes: { from: position + 1, to: position + 2, insert: box.checked ? "x" : " " },
+      userEvent: "input.toggle",
+    });
+    shownSource = workspace.content;
+  }
+
   $effect(() => {
     const onClick = async (event: MouseEvent) => {
-      const anchor = (event.target as HTMLElement).closest("a");
+      const element = event.target as HTMLElement;
+      if (element instanceof HTMLInputElement && element.dataset.task !== undefined) {
+        toggleTask(element, event);
+        return;
+      }
+      const anchor = element.closest("a");
       if (!anchor) return;
       event.preventDefault();
       const href = anchor.getAttribute("href") ?? "";

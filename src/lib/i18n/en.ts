@@ -38,6 +38,18 @@ export const en: Messages = {
   "view.editorRegion": "Editor",
   "view.previewRegion": "Preview",
 
+  "outline.title": "Outline",
+  "outline.empty": "No headings yet. Lines that start with # will show up here.",
+  "outline.untitled": "(empty heading)",
+
+  "note.actions": "Note actions",
+  "note.print": "Print or save as PDF",
+  "note.exportHtml": "Export to HTML",
+  "note.exported": "Saved: {name}",
+  "note.exportFailed": "Export failed: {error}",
+  "note.printFailed": "Printing failed: {error}",
+  "note.printUnsupported": "Printing isn't supported on this device.",
+
   "toolbar.label": "Text formatting",
   "toolbar.heading": "Heading",
   "toolbar.bold": "Bold (Ctrl+B)",
@@ -126,6 +138,9 @@ export const en: Messages = {
   "sidebar.rootGroup": "Files without a folder",
   "sidebar.rootCollapse": "Collapse files without a folder",
   "sidebar.rootExpand": "Show files without a folder",
+  "sidebar.dropRoot": "Drop here to move out of all folders",
+  "sidebar.dragHint": "Drop on a folder",
+  "sidebar.dropInto": "Move to {folder}",
 
   "menu.rename": "Rename",
   "menu.move": "Move",

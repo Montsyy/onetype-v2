@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { markdownLanguage } from "@codemirror/lang-markdown";
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
@@ -7,7 +8,21 @@ import { Marked } from "marked";
 import { joinPath } from "../api/notes";
 import { t } from "../i18n/i18n.svelte";
 
-const marked = new Marked({ gfm: true, breaks: false });
+export interface RenderOptions {
+  tasks?: boolean;
+  eagerImages?: boolean;
+  remoteImages?: boolean;
+}
+
+const marked = new Marked({
+  gfm: true,
+  breaks: false,
+  renderer: {
+    checkbox({ checked }) {
+      return `<input ${checked ? 'checked="" ' : ""}disabled="" type="checkbox" data-task=""> `;
+    },
+  },
+});
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 export function slugify(text: string): string {
@@ -35,7 +50,7 @@ function imagePlaceholder(label: string): HTMLSpanElement {
   return placeholder;
 }
 
-function resolveImages(root: ParentNode, dir: string | null): void {
+function resolveImages(root: ParentNode, dir: string | null, options: RenderOptions): void {
   root.querySelectorAll("img").forEach((img) => {
     const src = img.getAttribute("src") ?? "";
     const label = img.alt || src || t("preview.noSource");
@@ -46,11 +61,19 @@ function resolveImages(root: ParentNode, dir: string | null): void {
       } catch {
         relative = src;
       }
+      const path = joinPath(dir, relative.replace(/^\.\//, ""));
       img.addEventListener("error", () => img.replaceWith(imagePlaceholder(t("preview.imageMissing", { label }))), {
         once: true,
       });
-      img.src = convertFileSrc(joinPath(dir, relative.replace(/^\.\//, "")));
+      img.dataset.path = path;
+      img.dataset.src = src;
+      img.src = convertFileSrc(path);
+      img.loading = options.eagerImages ? "eager" : "lazy";
+      return;
+    }
+    if (options.remoteImages && /^https?:\/\//i.test(src)) {
       img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
       return;
     }
     img.replaceWith(imagePlaceholder(t("preview.imageBlocked", { label })));
@@ -61,6 +84,34 @@ function hardenInputs(root: ParentNode): void {
   root.querySelectorAll("input").forEach((input) => {
     if (input.type === "checkbox") input.disabled = true;
     else input.remove();
+  });
+}
+
+export function taskPositions(source: string): number[] {
+  const positions: number[] = [];
+  if (!/\[[ xX]\]/.test(source)) return positions;
+  markdownLanguage.parser.parse(source).iterate({
+    enter(node) {
+      if (node.name === "TaskMarker") positions.push(node.from);
+    },
+  });
+  return positions;
+}
+
+function enableTasks(root: ParentNode, source: string): void {
+  const boxes = Array.from(root.querySelectorAll<HTMLInputElement>("input[type='checkbox'][data-task]"));
+  const positions = taskPositions(source);
+  const aligned =
+    boxes.length === positions.length &&
+    boxes.every((box, index) => box.checked === (source[positions[index] + 1] !== " "));
+  boxes.forEach((box, index) => {
+    if (!aligned) {
+      box.removeAttribute("data-task");
+      return;
+    }
+    box.disabled = false;
+    box.dataset.task = String(positions[index]);
+    box.dataset.taskIndex = String(index);
   });
 }
 
@@ -101,7 +152,12 @@ async function highlightBlocks(root: ParentNode): Promise<void> {
   );
 }
 
-export async function renderMarkdown(source: string, dir: string | null): Promise<DocumentFragment> {
+
+export async function renderMarkdown(
+  source: string,
+  dir: string | null,
+  options: RenderOptions = {},
+): Promise<DocumentFragment> {
   const html = marked.parse(source, { async: false });
   const fragment =
     DOMPurify.sanitize(html, {
@@ -110,8 +166,9 @@ export async function renderMarkdown(source: string, dir: string | null): Promis
       FORBID_ATTR: ["style"],
     }) ?? document.createDocumentFragment();
   assignHeadingIds(fragment);
-  resolveImages(fragment, dir);
+  resolveImages(fragment, dir, options);
   hardenInputs(fragment);
+  if (options.tasks) enableTasks(fragment, source);
   await highlightBlocks(fragment);
   return fragment;
 }

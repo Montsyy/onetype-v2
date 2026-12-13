@@ -36,6 +36,18 @@ export const id = {
   "view.editorRegion": "Editor",
   "view.previewRegion": "Preview",
 
+  "outline.title": "Daftar isi",
+  "outline.empty": "Belum ada judul. Baris yang diawali # akan muncul di sini.",
+  "outline.untitled": "(judul kosong)",
+
+  "note.actions": "Aksi catatan",
+  "note.print": "Cetak atau simpan PDF",
+  "note.exportHtml": "Ekspor ke HTML",
+  "note.exported": "Tersimpan: {name}",
+  "note.exportFailed": "Gagal mengekspor: {error}",
+  "note.printFailed": "Gagal mencetak: {error}",
+  "note.printUnsupported": "Perangkat ini belum mendukung pencetakan.",
+
   "toolbar.label": "Format teks",
   "toolbar.heading": "Judul",
   "toolbar.bold": "Tebal (Ctrl+B)",
@@ -124,6 +136,9 @@ export const id = {
   "sidebar.rootGroup": "File tanpa folder",
   "sidebar.rootCollapse": "Ciutkan file tanpa folder",
   "sidebar.rootExpand": "Tampilkan file tanpa folder",
+  "sidebar.dropRoot": "Lepas di sini untuk memindahkan ke luar folder",
+  "sidebar.dragHint": "Lepas di folder tujuan",
+  "sidebar.dropInto": "Pindahkan ke {folder}",
 
   "menu.rename": "Ganti nama",
   "menu.move": "Pindahkan",

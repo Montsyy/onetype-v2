@@ -3,6 +3,7 @@ import { openSearchPanel, setSearchQuery, type SearchQuery } from "@codemirror/s
 import type { Command, EditorView, Panel, ViewUpdate } from "@codemirror/view";
 import SearchPanel from "../components/SearchPanel.svelte";
 import { animateIn } from "../motion";
+import { activeEditor } from "./active";
 
 export class SearchSignal {
   revision = $state(0);
@@ -63,17 +64,8 @@ export const openReplacePanel: Command = (view) => {
   return openSearchPanel(view);
 };
 
-let target: EditorView | null = null;
-
-export function setSearchTarget(view: EditorView): void {
-  target = view;
-}
-
-export function clearSearchTarget(view: EditorView): void {
-  if (target === view) target = null;
-}
-
 export function openEditorSearch(replace: boolean): boolean {
+  const target = activeEditor();
   if (!target) return false;
   if (replace) return openReplacePanel(target);
   return openSearchPanel(target);
