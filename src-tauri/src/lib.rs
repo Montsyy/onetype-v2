@@ -1,3 +1,6 @@
+mod error;
+mod storage;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -9,6 +12,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
 
     builder
+        .invoke_handler(tauri::generate_handler![storage::storage_activate])
         .run(tauri::generate_context!())
         .expect("error while running OneType");
 }

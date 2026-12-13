@@ -48,14 +48,21 @@ onetype-v2/
 │   └── patch-android.mjs           injeksi izin AndroidManifest, MainActivity, proguard, ikon
 ├── src/                            frontend
 │   ├── main.ts
-│   ├── App.svelte
+│   ├── App.svelte                  layout, siklus hidup app, shortcut Ctrl+S / Ctrl+N
 │   ├── app.css
-│   └── lib/                        (diisi per modul)
-│       ├── platform.ts             deteksi Android/desktop + akses bridge Kotlin
-│       ├── api/                    storage.ts, transfer.ts
-│       ├── stores/                 settings.svelte.ts, workspace.svelte.ts
-│       ├── editor/                 codemirror.ts, markdown.ts
-│       └── components/             Sidebar, FileList, EditorPane, PreviewPane, SendDialog, ReceiveDialog
+│   └── lib/
+│       ├── platform.ts             deteksi Android + bridge Kotlin (OneTypeAndroid)
+│       ├── errors.ts               normalisasi error Rust/plugin ke pesan ramah
+│       ├── format.ts               waktu relatif & ukuran file
+│       ├── theme.ts                tema gelap/terang mengikuti sistem
+│       ├── api/
+│       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
+│       │   └── notes.ts            CRUD file via plugin-fs, validasi nama, simpan atomik
+│       ├── stores/
+│       │   ├── settings.svelte.ts  plugin-store (settings.json)
+│       │   ├── workspace.svelte.ts daftar file, file aktif, auto-save
+│       │   └── toast.svelte.ts
+│       └── components/             StorageSetup, Sidebar, NameDialog, PlainEditor, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
@@ -69,8 +76,8 @@ onetype-v2/
     └── src/
         ├── main.rs
         ├── lib.rs                  registrasi plugin + command
-        ├── error.rs                (modul 1)
-        ├── storage/                (modul 1)
+        ├── error.rs                AppError {kind, message} untuk frontend
+        ├── storage.rs              storage_activate: buat/validasi folder, uji tulis, fs scope
         └── transfer/               (modul 3)
 ```
 
