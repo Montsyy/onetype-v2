@@ -10,7 +10,7 @@
   import { formatModified, formatSize } from "../format";
   import { moveItem } from "../moveFlow";
   import { t } from "../i18n/i18n.svelte";
-  import { fade, pop, slide } from "../motion";
+  import { fade, pop, scale, slide } from "../motion";
   import { settings } from "../stores/settings.svelte";
   import { confirmation } from "../stores/confirm.svelte";
   import { toasts } from "../stores/toast.svelte";
@@ -221,6 +221,20 @@
     onsend(paths);
   }
 
+  let reloadState = $state<"idle" | "spinning" | "done">("idle");
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function reload() {
+    if (reloadState === "spinning") return;
+    clearTimeout(reloadTimer);
+    reloadState = "spinning";
+    const started = Date.now();
+    await workspace.refresh();
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, 600 - (Date.now() - started))));
+    reloadState = "done";
+    reloadTimer = setTimeout(() => (reloadState = "idle"), 1200);
+  }
+
   function toggleSort() {
     void settings.update("sortMode", settings.sortMode === "modified" ? "name" : "modified");
   }
@@ -412,9 +426,18 @@
       class="ot-press rounded-md p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
       aria-label={t("sidebar.reloadLabel")}
       title={t("sidebar.reload")}
-      onclick={() => workspace.refresh()}
+      data-testid="reload"
+      data-state={reloadState}
+      disabled={reloadState === "spinning"}
+      onclick={reload}
     >
-      <Icon name="refresh" class="h-4 w-4 {workspace.loading ? 'animate-spin' : ''}" />
+      {#if reloadState === "done"}
+        <span class="block" in:scale={{ duration: 160, start: 0.6 }}>
+          <Icon name="check" class="h-4 w-4 text-emerald-600" />
+        </span>
+      {:else}
+        <Icon name="refresh" class="h-4 w-4 {reloadState === 'spinning' || workspace.loading ? 'ot-spin text-sky-600' : ''}" />
+      {/if}
     </button>
   </div>
 
@@ -509,8 +532,12 @@
         title={t("sidebar.sortTitle")}
         onclick={toggleSort}
       >
-        <Icon name="sort" class="h-4 w-4" />
-        {settings.sortMode === "modified" ? t("sidebar.sortRecent") : t("sidebar.sortName")}
+        <Icon name="sort" class="h-4 w-4 shrink-0" />
+        <span class="grid text-left">
+          <span class="invisible col-start-1 row-start-1" aria-hidden="true">{t("sidebar.sortRecent")}</span>
+          <span class="invisible col-start-1 row-start-1" aria-hidden="true">{t("sidebar.sortName")}</span>
+          <span class="col-start-1 row-start-1">{settings.sortMode === "modified" ? t("sidebar.sortRecent") : t("sidebar.sortName")}</span>
+        </span>
       </button>
     </div>
     <div class="flex gap-2">

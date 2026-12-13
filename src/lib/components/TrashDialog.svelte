@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { onMount } from "svelte";
   import { deleteTrash, emptyTrash, listTrash, type TrashItem } from "../api/trash";
   import { errorMessage } from "../errors";
@@ -94,7 +95,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" transition:fade>
+<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" use:dismiss={() => !confirmation.current && onclose()} transition:fade>
   <div
     class="flex max-h-[88vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:bg-zinc-900"
     role="dialog"

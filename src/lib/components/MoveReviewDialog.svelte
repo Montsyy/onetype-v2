@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { onMount, untrack } from "svelte";
   import type { Resolution } from "../api/transfer";
   import { t } from "../i18n/i18n.svelte";
@@ -39,7 +40,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" transition:fade>
+<div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" use:dismiss={cancel} transition:fade>
   <div
     class="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:bg-zinc-900"
     role="dialog"

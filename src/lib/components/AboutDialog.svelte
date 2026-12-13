@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { onMount, untrack } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import licenseText from "../../../LICENSE?raw";
@@ -81,7 +82,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" transition:fade>
+<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" use:dismiss={onclose} transition:fade>
   <div
     bind:this={panel}
     class="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none sm:max-h-[min(44rem,calc(100dvh-4rem))] dark:bg-zinc-900"

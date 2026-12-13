@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { onMount, untrack } from "svelte";
   import { compareHistory, listHistory, readHistory, type HistoryVersion } from "../api/history";
   import type { DiffChanges } from "../api/transfer";
@@ -84,7 +85,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" transition:fade>
+<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" use:dismiss={onclose} transition:fade>
   <div
     class="flex h-[88vh] w-full max-w-4xl flex-col rounded-t-2xl bg-white shadow-xl sm:h-[80vh] sm:rounded-2xl dark:bg-zinc-900"
     role="dialog"

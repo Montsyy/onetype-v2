@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { untrack } from "svelte";
   import { isRelInside } from "../api/notes";
   import { errorMessage } from "../errors";
@@ -46,7 +47,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" transition:fade>
+<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" use:dismiss={() => !busy && !moveReview.request && onclose()} transition:fade>
   <div
     class="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-zinc-900"
     role="dialog"

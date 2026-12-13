@@ -373,3 +373,18 @@ html.ot-reduce-motion .ot-indeterminate {
   width: 100%;
   opacity: 0.5;
 }
+
+@keyframes ot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ot-spin {
+  animation: ot-spin 0.7s linear infinite;
+}
+
+html.ot-reduce-motion .ot-spin {
+  animation-duration: 0.7s !important;
+  animation-iteration-count: infinite !important;
+}

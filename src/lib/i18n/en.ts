@@ -493,4 +493,9 @@ export const en: Messages = {
   "syncConflict.useTheirsHint": "The version from {sender} is used on both devices.",
   "syncConflict.keepBothHint": "The version from {sender} is saved as a separate copy on both devices.",
   "syncConflict.keepMineHint": "The version on this device is used on both devices.",
+  "settings.appearance": "Appearance",
+  "settings.preferences": "Preferences",
+  "settings.back": "Back",
+  "settings.allOff": "All off",
+  "settings.librarySummary": "Devices, trash, backup",
 };

@@ -124,6 +124,29 @@
     setViewMode(viewMode === "preview" ? "edit" : "preview");
   }
 
+  let wheelDelta = 0;
+  let wheelReset: ReturnType<typeof setTimeout> | undefined;
+
+  function onZoomWheel(event: WheelEvent) {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 400 : 1;
+    const delta = event.deltaY * unit;
+    if (delta === 0) return;
+    clearTimeout(wheelReset);
+    wheelReset = setTimeout(() => (wheelDelta = 0), 250);
+    if (Math.abs(delta) >= 50) {
+      wheelDelta = 0;
+      changeFontSize(delta < 0 ? 1 : -1);
+      return;
+    }
+    wheelDelta += delta;
+    if (Math.abs(wheelDelta) >= 50) {
+      changeFontSize(wheelDelta < 0 ? 1 : -1);
+      wheelDelta = 0;
+    }
+  }
+
   function changeFontSize(delta: number | null) {
     const next = delta === null ? 16 : settings.fontSize + delta;
     void settings.update("fontSize", Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, next)));
@@ -283,6 +306,7 @@
     }
 
     let unlistenClose: (() => void) | undefined;
+    if (!isAndroid) window.addEventListener("wheel", onZoomWheel, { passive: false });
     let stopPeers: (() => void) | undefined;
     if (!isAndroid) {
       getCurrentWindow()
@@ -330,6 +354,7 @@
       unlistenOpen?.();
       unlistenClose?.();
       stopPeers?.();
+      window.removeEventListener("wheel", onZoomWheel);
     };
   });
 </script>

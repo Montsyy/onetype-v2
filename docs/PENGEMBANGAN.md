@@ -67,6 +67,7 @@ onetype-v2/
 │       ├── errors.ts               normalisasi error Rust/plugin ke pesan ramah
 │       ├── format.ts               waktu relatif & ukuran file (mengikuti bahasa aktif)
 │       ├── motion.ts               transisi Svelte & View Transitions yang mengikuti pengaturan Animasi
+│       ├── dismiss.ts              action use:dismiss: menutup dialog saat latar di luar panel diklik
 │       ├── export.ts               cetak / simpan PDF (#ot-print + window.print / PrintManager) dan ekspor HTML
 │       ├── openWith.ts             Buka dengan OneType: file dari argv Windows dan intent Android
 │       ├── moveFlow.ts             alur pindah: coba langsung, bila bentrok buka tinjauan duplikat

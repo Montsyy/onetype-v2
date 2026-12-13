@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { onMount, tick, untrack } from "svelte";
   import {
     cancelReceive,
@@ -240,7 +241,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" transition:fade>
+<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="presentation" use:dismiss={() => !scanning && !resolving && close()} transition:fade>
   <div
     class="flex max-h-[92vh] w-full {phase === 'conflicts' ? 'max-w-2xl' : 'max-w-md'} flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:bg-zinc-900"
     role="dialog"

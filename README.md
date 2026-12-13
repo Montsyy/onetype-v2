@@ -258,7 +258,7 @@ OneType keeps earlier versions of each note while you work, at most one every 10
 
 ## Trash
 
-Deleting a note or folder moves it to the trash instead of removing it. Press **Undo** in the message that appears, or open **Settings**, then **Trash**, to restore it later. Restored items go back to their original folder, with a new name if something else took their place. Items are deleted permanently after 30 days, or right away when you press **Delete forever** or **Empty trash**.
+Deleting a note or folder moves it to the trash instead of removing it. Press **Undo** in the message that appears, or open **Settings**, then **Library**, then **Trash**, to restore it later. Restored items go back to their original folder, with a new name if something else took their place. Items are deleted permanently after 30 days, or right away when you press **Delete forever** or **Empty trash**.
 
 ## Print, PDF, and HTML export
 
@@ -360,7 +360,7 @@ Pair two devices once, and from then on you can send notes without a code and ke
 
 **Pairing**
 
-1. On both devices, open **Settings**, then **Trusted devices**.
+1. On both devices, open **Settings**, then **Library**, then **Trusted devices**.
 2. On one device, press **Show code**. A 6-digit code appears, valid for 3 minutes.
 3. On the other device, press **Enter code**, type the code, and press **Connect**.
 
@@ -398,7 +398,7 @@ In the **Send** window, pick the notes and press the name of a trusted device un
 
 ## Backup and restore
 
-Open **Settings** and press **Export backup (ZIP)** to save every note, folder, and image in your library to one ZIP file. Store it somewhere safe, such as a USB drive or a cloud folder.
+Open **Settings**, then **Library**, and press **Export backup (ZIP)** to save every note, folder, and image in your library to one ZIP file. Store it somewhere safe, such as a USB drive or a cloud folder.
 
 To restore, press **Import backup (ZIP)** and pick the file. Importing never overwrites anything: files you already have with the same content are skipped, and files with different content are saved with a new name, such as `note 2.md`. When it finishes, OneType tells you how many files were added, skipped, or renamed.
 
@@ -406,7 +406,7 @@ To restore, press **Import backup (ZIP)** and pick the file. Importing never ove
 
 `.md` files you download from a browser, email, or chat app usually land in the **Download** folder. OneType automatically **moves** those `.md` files into the active storage folder when the app opens or comes back to the screen, then shows a notification such as *"2 new .md files imported"*.
 
-- To scan manually at any time, open the **Settings** menu (the sliders icon in the top right corner) and press **Scan Downloads now**. This works even when automatic import is turned off.
+- To scan manually at any time, open the **Settings** menu (the sliders icon in the top right corner), then **Preferences**, and press **Scan Downloads now**. This works even when automatic import is turned off.
 - If a file name already exists, the new file gets a number, such as `note (1).md`. Existing files are never overwritten.
 - To turn off automatic import, switch off **Auto-import Downloads** in the same menu.
 
@@ -416,22 +416,27 @@ To restore, press **Import backup (ZIP)** and pick the file. Importing never ove
 
 ## Appearance and settings
 
-Press the **Settings** icon (the sliders icon) in the top right corner to open the settings menu:
+Press the **Settings** icon (the sliders icon) in the top right corner to open the settings menu. It is grouped into sections. Press a section to open it, and press the back arrow or `Esc` to return to the list:
 
-- **Language:** Indonesia or English.
-- **Theme:** System, Light, or Dark.
-- **Font size** for the editor and preview.
-- **Editor font:** Monospace or Sans.
-- **Line numbers** in the editor.
-- **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
-- **Auto-import Downloads** and **Scan Downloads now** (Android only).
+- **Appearance**
+  - **Language:** Indonesia or English.
+  - **Theme:** System, Light, or Dark.
+  - **Font size** for the editor and preview. On Windows and Linux you can also hold `Ctrl` (or `Cmd`) and turn the mouse wheel.
+  - **Editor font:** Monospace or Sans.
+- **Preferences**
+  - **Line numbers** in the editor.
+  - **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
+  - **Auto-import Downloads** and **Scan Downloads now** (Android only).
+- **Library:** Trusted devices, Trash, Export backup (ZIP), and Import backup (ZIP).
 - **About & terms:** app version, Terms and Conditions, and license.
+
+Windows such as Trash or Send close when you press `Esc` or click anywhere outside them. The reload button next to the folder name spins while the file list is refreshed and shows a check mark when it is done.
 
 ![Dark theme and appearance settings](docs/screenshots/07-dark-theme.png)
 
 ## English and Indonesian
 
-OneType is available in **English (US)** and **Indonesian**. Switch languages in the **Settings** menu under **Language**, or with the **Indonesia / English** switch on the folder selection screen. All screens, messages, and notifications switch immediately without restarting the app, and your choice is remembered for next time.
+OneType is available in **English (US)** and **Indonesian**. Switch languages in the **Settings** menu under **Appearance**, then **Language**, or with the **Indonesia / English** switch on the folder selection screen. All screens, messages, and notifications switch immediately without restarting the app, and your choice is remembered for next time.
 
 ![OneType in Indonesian](docs/screenshots/16-indonesian.png)
 
@@ -453,6 +458,7 @@ OneType is available in **English (US)** and **Indonesian**. Switch languages in
 | `Esc` | Close search or window |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Increase / decrease / reset font size |
+| `Ctrl` + mouse wheel | Increase or decrease font size (Windows and Linux) |
 
 ## FAQ and troubleshooting
 

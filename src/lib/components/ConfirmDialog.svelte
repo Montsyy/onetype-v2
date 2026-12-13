@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dismiss } from "../dismiss";
   import { tick } from "svelte";
   import { t } from "../i18n/i18n.svelte";
   import { fade, sheet } from "../motion";
@@ -23,7 +24,7 @@
 
 {#if confirmation.current}
   {@const request = confirmation.current}
-  <div class="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" transition:fade>
+  <div class="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center" role="presentation" use:dismiss={() => confirmation.answer(false)} transition:fade>
     <div
       class="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-zinc-900"
       transition:sheet

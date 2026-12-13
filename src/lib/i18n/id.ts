@@ -494,6 +494,11 @@ export const id = {
   "syncConflict.useTheirsHint": "Versi dari {sender} dipakai di kedua perangkat.",
   "syncConflict.keepBothHint": "Versi dari {sender} disimpan sebagai salinan terpisah di kedua perangkat.",
   "syncConflict.keepMineHint": "Versi di perangkat ini dipakai di kedua perangkat.",
+  "settings.appearance": "Tampilan",
+  "settings.preferences": "Preferensi",
+  "settings.back": "Kembali",
+  "settings.allOff": "Semua mati",
+  "settings.librarySummary": "Perangkat, sampah, cadangan",
 };
 
 export type Messages = typeof id;
