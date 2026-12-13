@@ -30,6 +30,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Clickable checklists** in Preview: tick an item and the note updates right away.
 - **Outline** of every heading in a note, so you can jump around long notes in one click.
 - **Folders** for organizing notes. Drag a note or folder onto another folder to move it, or long-press it on Android.
+- **Duplicate check when moving:** moving a note onto a file with the same name shows what's different first, and moving a folder onto a folder with the same name merges them.
 - **Find and replace** with match case, whole word, and regular expressions.
 - **Print, save as PDF, or export to HTML** from the note actions menu.
 - **Open with OneType:** double-click a `.md` file in File Explorer on Windows, or use **Open with** and **Share** on Android.
@@ -112,6 +113,23 @@ The file list shows the contents of your storage folder as a folder tree. Click 
 - The **Reload** button (circular arrow icon) refreshes the list. The list also refreshes automatically when you return to the OneType window.
 
 > Deleting a file or folder is permanent. OneType always asks for confirmation first.
+
+### When the destination already has a file with the same name
+
+Moving a note (with **Move** or by dragging) into a folder that already has a file with the same name never overwrites anything right away. OneType compares the two first:
+
+- **Same content:** the choice **Delete this copy** is already selected, marked **Exactly the same**. Press **Continue** and the copy you're moving is removed, so you don't end up with two identical notes. Differences in line endings don't count.
+- **Different content:** OneType shows how many lines were added and removed. Press **Show differences** to see the changed lines. Red is the file already in the destination folder, green is the file you're moving.
+
+| Choice | What happens |
+| --- | --- |
+| **Use the moved file** | The file in the destination folder is replaced with the one you're moving. If it is open, the editor reloads it. |
+| **Keep both** | The moved file is saved next to the other one under a new name, such as `note 2.md`. |
+| **Don't move** | The file stays where it was. |
+
+Moving a **folder** into a place that already has a folder with the same name merges the two. Files that only exist in one of them are moved in normally, and only the files that exist in both are listed for you to decide. Files you choose not to move stay in the original folder, and OneType tells you how many were left behind. Press **Cancel** to stop the whole move without changing anything.
+
+![Choosing what to do when the destination already has the same files](docs/screenshots/25-move-conflict.png)
 
 ![Choosing the location of a new file](docs/screenshots/15-new-file.png)
 
@@ -237,7 +255,14 @@ The code is valid for **10 minutes** and for **one receiver** only. Press **Crea
   <img src="docs/screenshots/12-android-scan.png" alt="Scanning a QR code on Android" width="260">
 </p>
 
-When the transfer finishes, the received files are listed and you can open them right away. The sender's folder structure is kept.
+Under **Save to**, **Folder layout** decides what happens to the sender's subfolders:
+
+- **Straight into this folder** (the default): every file goes directly into the folder you picked, without the sender's subfolders. This is handy when you only want the notes, not the way the sender organized them.
+- **Follow sender's folders:** the sender's subfolders are created inside the folder you picked. Folders that already exist are reused, not duplicated.
+
+OneType remembers your choice for the next time. If two incoming files end up with the same name in the same folder, the second one is saved as `name 2.md`.
+
+When the transfer finishes, the received files are listed and you can open them right away.
 
 ![Notes received successfully](docs/screenshots/06-receive-done.png)
 
@@ -346,6 +371,12 @@ Codes are short-lived, work for one receiver only, and the transfer stops automa
 
 **I received a note I already had, but no new file appeared.**
 That's expected. When the incoming note has exactly the same content as the one on your device, OneType skips it instead of making a copy. The summary marks it as **Already the same**.
+
+**I sent one note from a folder. Does the receiver get the whole folder?**
+Only the files you tick are sent, never the rest of the folder. By default the receiver saves them straight into the chosen folder. The sender's folder names are only used if the receiver picks **Follow sender's folders**.
+
+**I moved a folder, but some files are still in the old place.**
+The destination already had files with the same names and you chose **Don't move** for them. Those files stay in the original folder so nothing is lost. Move them again whenever you like.
 
 **Transfer size limits.**
 Up to 100 files per transfer, 10 MB per file, and 50 MB in total. Only `.md` and `.txt` files can be sent.

@@ -67,6 +67,7 @@ onetype-v2/
 │       ├── motion.ts               transisi Svelte & View Transitions yang mengikuti pengaturan Animasi
 │       ├── export.ts               cetak / simpan PDF (#ot-print + window.print / PrintManager) dan ekspor HTML
 │       ├── openWith.ts             Buka dengan OneType: file dari argv Windows dan intent Android
+│       ├── moveFlow.ts             alur pindah: coba langsung, bila bentrok buka tinjauan duplikat
 │       ├── i18n/
 │       │   ├── i18n.svelte.ts      t(), plural {n:satu|banyak}, sinkron bahasa ke Rust (app_set_locale)
 │       │   ├── id.ts               teks Bahasa Indonesia (sumber kunci)
@@ -75,6 +76,7 @@ onetype-v2/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
 │       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
+│       │   ├── relocate.ts         move_check dan move_apply (pindah dengan cek duplikat)
 │       │   ├── importer.ts         import_md_from_downloads
 │       │   └── open.ts             take_pending_opens + event onetype://open-files
 │       ├── qr/
@@ -92,10 +94,12 @@ onetype-v2/
 │       │   ├── importer.svelte.ts  auto-import Download (pemicu, throttle, toast)
 │       │   ├── scanner.svelte.ts   sesi pemindaian QR (promise, validasi, tombol back via history)
 │       │   ├── confirm.svelte.ts   dialog konfirmasi di dalam aplikasi
+│       │   ├── moveReview.svelte.ts permintaan tinjauan duplikat saat memindahkan (promise)
 │       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
-│                                   SendDialog, ReceiveDialog, ScanOverlay, ConfirmDialog, NoteView,
+│                                   SendDialog, ReceiveDialog, ConflictReview, DiffView,
+│                                   MoveReviewDialog, ScanOverlay, ConfirmDialog, NoteView,
 │                                   EditorPane, PreviewPane, SearchPanel, SettingsMenu, AboutDialog,
 │                                   NoteMenu, OutlineMenu, Segmented, Toggle, Toasts, Icon,
 │                                   treeDrag.svelte.ts (seret dan tekan lama di sidebar)
@@ -119,6 +123,7 @@ onetype-v2/
         ├── storage.rs              storage_activate, storage_scan, StorageState
         ├── import.rs               import_md_from_downloads (Android) + no-op desktop
         ├── open.rs                 file dari argv/instance kedua, validasi, scope, take_pending_opens
+        ├── relocate.rs             pindah file/folder dengan cek duplikat dan penggabungan folder
         └── transfer/
             ├── mod.rs              command transfer_* dan TransferState
             ├── protocol.rs         tipe manifest, kode, sanitasi, batas
@@ -205,13 +210,26 @@ Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat da
 - Mengklik folder menjadikannya lokasi untuk file/folder baru (ditandai di bawah tombol). Folder file yang sedang dibuka otomatis menjadi lokasi aktif.
 - Mengganti nama atau memindahkan folder yang berisi file aktif tetap aman: perubahan disimpan dulu dan editor mengikuti path baru.
 - Folder tersembunyi (diawali titik) dan folder yang hanya berisi file non-catatan tidak ditampilkan. Folder kosong tetap tampil.
-- **Seret untuk memindahkan** (`treeDrag.svelte.ts`): di desktop, seret dengan mouse setelah bergeser 5 px. Di Android, tekan lama 420 ms (getar singkat lewat `OneTypeAndroid.haptic()`), lalu geser. Gerakan cepat sebelum waktu tekan lama tetap menggulir daftar, dan ketukan biasa tetap membuka file. Target dicari dengan `elementFromPoint` + atribut `data-drop`, folder tertutup terbuka otomatis setelah 700 ms, daftar menggulir sendiri di dekat tepi, `Esc` membatalkan. Area **Lepas di sini untuk memindahkan ke luar folder** muncul di atas daftar. Pemindahan memakai `workspace.moveNote` / `moveFolder` yang sama dengan dialog **Pindahkan**.
+- **Seret untuk memindahkan** (`treeDrag.svelte.ts`): di desktop, seret dengan mouse setelah bergeser 5 px. Di Android, tekan lama 420 ms (getar singkat lewat `OneTypeAndroid.haptic()`), lalu geser. Gerakan cepat sebelum waktu tekan lama tetap menggulir daftar, dan ketukan biasa tetap membuka file. Target dicari dengan `elementFromPoint` + atribut `data-drop`, folder tertutup terbuka otomatis setelah 700 ms, daftar menggulir sendiri di dekat tepi, `Esc` membatalkan. Area **Lepas di sini untuk memindahkan ke luar folder** muncul di atas daftar. Pemindahan memakai `moveFlow.moveItem` yang sama dengan dialog **Pindahkan**.
+
+### Duplikat saat memindahkan
+
+`moveFlow.moveItem` mencoba `workspace.moveNote` / `moveFolder` lebih dulu. Hanya bila hasilnya `UserError` jenis `exists` (tujuan sudah punya nama yang sama), alur beralih ke `workspace.mergeMove`:
+
+1. `move_check(source, target_dir)` (`relocate.rs`) memvalidasi dengan `canonicalize`: sumber dan tujuan harus di dalam folder penyimpanan, sumber bukan folder akar, dan folder tidak boleh dipindah ke dalam dirinya sendiri. Lalu pohon sumber ditelusuri, dan setiap catatan yang path tujuannya sudah ada dicatat sebagai `MoveConflict` (ukuran, waktu ubah, `identical`, dan diff dari `transfer::conflict::compare`).
+2. Bila ada bentrok, `moveReview.ask` membuka `MoveReviewDialog` (memakai `ConflictReview` mode `move`). Item yang isinya sama sudah terpilih **Hapus salinan ini**. **Batal** atau `Esc` mengembalikan `null` dan tidak ada yang berubah.
+3. `move_apply(source, target_dir, choices)` menjalankan pemindahan per entri:
+   - Tujuan belum ada: `rename` langsung (folder utuh sekaligus).
+   - Folder tujuan sudah ada: digabung rekursif, folder sumber dihapus bila sudah kosong.
+   - Catatan bentrok: `replace` menimpa lewat `rename` (bila isinya sama, sumber cukup dihapus dan tujuan tidak disentuh), `keepBoth` memakai nama `nama 2.md`, `skip` membiarkan file di tempat asal (`MoveOutcome.left`).
+   - File non-catatan yang bentrok: dihapus dari sumber bila byte-nya identik, selain itu dibiarkan.
+4. `workspace.#afterMove` memetakan path aktif lewat `MoveOutcome.moved`, menyegarkan pohon, dan memuat ulang catatan aktif bila isinya diganti (`replaced`). Toast menyebut jumlah file yang tertinggal bila ada.
 
 ## Transfer LAN
 
 **Kirim:** tombol **Kirim** di sidebar, menu file **Kirim via LAN**, atau menu folder **Kirim isi folder**. Pilih file (bisa per folder), tekan **Buat kode**, lalu tunjukkan QR atau kode 6 digit ke penerima.
 
-**Terima:** tombol **Terima**, pilih folder tujuan (opsional), lalu ketik kode atau tekan **Pindai QR** (Android). Struktur subfolder dari pengirim ikut dibuat di dalam folder tujuan. File yang namanya sudah ada tidak pernah langsung ditimpa (lihat bagian berikut).
+**Terima:** tombol **Terima**, pilih folder tujuan (opsional), lalu ketik kode atau tekan **Pindai QR** (Android). Pilihan **Susunan folder** (`settings.receiveKeepFolders`, bawaan `false`): **Langsung ke folder ini** menyimpan semua file tepat di folder tujuan tanpa subfolder pengirim (`keep_folders = false` di `transfer_receive`, `folder` setiap file dikosongkan), sedangkan **Ikuti folder pengirim** membuat subfolder pengirim di dalam folder tujuan. Bila dua file masuk dalam satu sesi berakhir di path yang sama, file kedua disimpan sebagai `nama 2.md` (`Collected.written`), bukan dianggap bentrok. File yang namanya sudah ada tidak pernah langsung ditimpa (lihat bagian berikut).
 
 ### Duplikat saat menerima
 
