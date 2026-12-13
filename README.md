@@ -32,6 +32,14 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Folders** for organizing notes. Drag a note or folder onto another folder to move it, or long-press it on Android.
 - **Duplicate check when moving:** moving a note onto a file with the same name shows what's different first, and moving a folder onto a folder with the same name merges them.
 - **Find and replace** with match case, whole word, and regular expressions.
+- **Search inside every note** from the file list, with results that jump straight to the matching line.
+- **Links between notes** with `[[Note name]]`. Links stay correct when you rename or move a note.
+- **Images:** paste, drag in, or insert pictures. They are saved next to the note in an `assets` folder.
+- **Tags and favorites:** write `#tag` in a note to filter by it, and pin the notes you use most.
+- **Version history:** earlier versions of each note are kept for 30 days and can be restored.
+- **Trash:** deleted notes and folders can be restored for 30 days.
+- **ZIP backup:** export the whole library to one file and import it again without overwriting anything.
+- **Trusted devices and two-way sync:** pair a device once with a code, then send notes without a code and keep both libraries in sync over Wi-Fi.
 - **Print, save as PDF, or export to HTML** from the note actions menu.
 - **Open with OneType:** double-click a `.md` file in File Explorer on Windows, open it from your file manager on Linux, or use **Open with** and **Share** on Android.
 - **Send notes between devices** over Wi-Fi or a hotspot with a 6-digit code or a QR code.
@@ -49,10 +57,18 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - [Writing and formatting](#writing-and-formatting)
 - [Outline](#outline)
 - [Find and replace](#find-and-replace)
+- [Searching inside all notes](#searching-inside-all-notes)
+- [Links between notes](#links-between-notes)
+- [Images](#images)
+- [Tags and favorites](#tags-and-favorites)
+- [Version history](#version-history)
+- [Trash](#trash)
 - [Print, PDF, and HTML export](#print-pdf-and-html-export)
 - [Opening files with OneType](#opening-files-with-onetype)
 - [Sending notes to another device](#sending-notes-to-another-device)
 - [Receiving notes](#receiving-notes)
+- [Trusted devices and sync](#trusted-devices-and-sync)
+- [Backup and restore](#backup-and-restore)
 - [Auto-import from the Download folder (Android)](#auto-import-from-the-download-folder-android)
 - [Appearance and settings](#appearance-and-settings)
 - [English and Indonesian](#english-and-indonesian)
@@ -205,6 +221,45 @@ Press `Ctrl+F` or the magnifying glass icon in the toolbar to search the open no
 - Press `Ctrl+H` or the arrow button on the left to show the **Replace** row. **Replace** replaces the selected match, while **Replace all** replaces every match at once. You can undo a replacement with `Ctrl+Z` in the editor.
 - Press `Esc` or the **x** button to close the search. Your search term and options are remembered when you switch notes.
 
+## Searching inside all notes
+
+Type at least two characters in the search box above the file list. File names that match are shown as usual, and the **Inside notes** section lists every note whose text contains your search, with the matching lines underneath. Press a line to open the note at exactly that spot. Hidden folders, such as the trash and version history, are never searched.
+
+## Links between notes
+
+Write `[[Note name]]` to link to another note. As you type `[[`, OneType suggests notes from your library.
+
+- `[[Note name|shown text]]` shows different text for the link.
+- `[[Note name#Heading]]` jumps to a heading inside that note.
+- In Preview, click a link to open the note. In the editor, hold **Ctrl** (or **Cmd** on macOS) and click.
+- A link to a note that doesn't exist yet is shown in a different style. Clicking it offers to create that note.
+
+When two notes have the same name, the one in the same folder wins. When you rename or move a note, OneType updates every link that points to it and tells you how many it changed.
+
+## Images
+
+You can add pictures to a Markdown note in three ways:
+
+- Paste an image you copied, for example a screenshot.
+- Drag image files from your file manager onto the editor.
+- Press the **Insert image** button in the toolbar.
+
+Each image is saved in an `assets` folder next to the note, and a Markdown image link is added where the cursor is. Pasting the same image twice reuses the existing file. Images can be up to 25 MB each. They are included when you print, save as PDF, or export to HTML.
+
+## Tags and favorites
+
+Write `#tag` anywhere in a note, for example `#work` or `#study/thesis`. Tags appear above the file list. Press one to show only the notes with that tag, and press it again to show everything. A tag like `#study` also matches `#study/thesis`. Tags inside code blocks and headings are ignored. In Preview, tags can be clicked too.
+
+To pin a note, choose **Add to favorites** in the **⋯** menu of a file or of the open note. Favorites appear at the top of the file list and follow the note when it's renamed or moved.
+
+## Version history
+
+OneType keeps earlier versions of each note while you work, at most one every 10 minutes, for 30 days. Open a note and choose **Version history** in the note actions menu. Pick a version to see what changed compared to the current text, then press **Restore this version**. The current text is saved to the history first, so restoring can always be undone.
+
+## Trash
+
+Deleting a note or folder moves it to the trash instead of removing it. Press **Undo** in the message that appears, or open **Settings**, then **Trash**, to restore it later. Restored items go back to their original folder, with a new name if something else took their place. Items are deleted permanently after 30 days, or right away when you press **Delete forever** or **Empty trash**.
+
 ## Print, PDF, and HTML export
 
 Open the **⋯** menu (**Note actions**) in the top bar while a note is open.
@@ -299,6 +354,54 @@ Press **Continue** to apply your choices. The summary then labels each file as *
 
 ![Choosing what to do with notes that already exist](docs/screenshots/24-receive-conflict.png)
 
+## Trusted devices and sync
+
+Pair two devices once, and from then on you can send notes without a code and keep both libraries the same. Both devices need OneType open and the same Wi-Fi network or hotspot.
+
+**Pairing**
+
+1. On both devices, open **Settings**, then **Trusted devices**.
+2. On one device, press **Show code**. A 6-digit code appears, valid for 3 minutes.
+3. On the other device, press **Enter code**, type the code, and press **Connect**.
+
+The code is never sent over the network. Both devices use it to agree on a secret key, and every later request between them is signed with that key. A wrong code is rejected, and the code stops working after five wrong attempts.
+
+**Managing devices**
+
+The **Trusted devices** list shows each paired device, whether it is reachable right now, and when it was last synced.
+
+- **Sync** turns syncing with that device on or off. While it's off, neither device can sync with the other, but sending files still works.
+- **Remove** stops trusting the device on both sides. Your notes are not deleted. Pair again to reconnect.
+
+**Syncing**
+
+Press **Sync now** on a device. OneType compares both libraries with the result of the last sync and works out what changed on each side:
+
+- Notes, images, and folders that are new or changed on one side are copied to the other.
+- Files deleted on one side are moved to the trash on the other, so they can still be restored.
+- A file that was edited on one side and deleted on the other is kept.
+- Files that only differ in line endings count as the same.
+
+If there is anything to do, you see a summary first. When the same file was changed on both devices, OneType shows the differences and asks what to do:
+
+| Choice | What happens |
+| --- | --- |
+| **Use theirs** | The other device's version is used on both devices. |
+| **Keep both** | The other device's version is saved as a copy, such as `note (Phone).md`, on both devices. |
+| **Keep mine** | This device's version is used on both devices. |
+
+Press **Sync now** to apply, or **Cancel** to change nothing. Every note that gets overwritten is saved to its version history first.
+
+**Sending to a trusted device**
+
+In the **Send** window, pick the notes and press the name of a trusted device under **Send to a trusted device**. The notes arrive in the other device's storage folder right away. If a note with the same name and content already exists there, it is skipped; otherwise it is saved with a new name.
+
+## Backup and restore
+
+Open **Settings** and press **Export backup (ZIP)** to save every note, folder, and image in your library to one ZIP file. Store it somewhere safe, such as a USB drive or a cloud folder.
+
+To restore, press **Import backup (ZIP)** and pick the file. Importing never overwrites anything: files you already have with the same content are skipped, and files with different content are saved with a new name, such as `note 2.md`. When it finishes, OneType tells you how many files were added, skipped, or renamed.
+
 ## Auto-import from the Download folder (Android)
 
 `.md` files you download from a browser, email, or chat app usually land in the **Download** folder. OneType automatically **moves** those `.md` files into the active storage folder when the app opens or comes back to the screen, then shows a notification such as *"2 new .md files imported"*.
@@ -392,6 +495,12 @@ Only the files you tick are sent, never the rest of the folder. By default the r
 
 **I moved a folder, but some files are still in the old place.**
 The destination already had files with the same names and you chose **Don't move** for them. Those files stay in the original folder so nothing is lost. Move them again whenever you like.
+
+**Trusted devices can't reach each other.**
+Both devices need OneType open and the same Wi-Fi network or hotspot. On Windows, allow OneType in Windows Firewall for **Private** networks. Trusted devices use TCP port 47232 and UDP port 47233, so allow those on Linux firewalls such as `ufw`.
+
+**I lost a phone that was paired.**
+Open **Trusted devices** on your other devices and press **Remove** next to it. It can no longer send to them or sync with them.
 
 **Transfer size limits.**
 Up to 100 files per transfer, 10 MB per file, and 50 MB in total. Only `.md` and `.txt` files can be sent.

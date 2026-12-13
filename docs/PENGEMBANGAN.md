@@ -22,6 +22,8 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 │  storage::   storage_activate (validasi + fs scope), storage_scan (pohon folder rekursif)  │
 │  import::    import_md_from_downloads (Android: Download -> folder aktif, no-op di Windows)│
 │  open::      take_pending_opens (argv & single-instance Windows, scope fs/asset per file)  │
+│  search:: links:: images:: tags:: history:: trash:: backup::  fitur pustaka v2           │
+│  peers::     perangkat tepercaya: SPAKE2, HMAC, server axum port 47232, sinkronisasi       │
 │  transfer::  protocol.rs   kode 6 digit, sanitasi nama file/folder, batas ukuran           │
 │              network.rs    if-addrs + local-ip-address, skor antarmuka Wi-Fi/LAN          │
 │              server.rs     axum + tokio, HTTP sementara di 0.0.0.0:<port acak>             │
@@ -125,6 +127,23 @@ onetype-v2/
         ├── import.rs               import_md_from_downloads (Android) + no-op desktop
         ├── open.rs                 file dari argv/instance kedua, validasi, scope, take_pending_opens
         ├── relocate.rs             pindah file/folder dengan cek duplikat dan penggabungan folder
+        ├── library.rs              helper bersama: root aktif, folder meta .onetype, tulis atomik, walk_files
+        ├── search.rs               notes_search: cari isi semua catatan
+        ├── links.rs                resolusi [[wikilink]] dan links_update saat ganti nama/pindah
+        ├── images.rs               image_save / image_import ke <folder catatan>/assets
+        ├── tags.rs                 tags_scan: #tag per catatan
+        ├── history.rs              riwayat versi di .onetype/history
+        ├── trash.rs                tempat sampah di .onetype/trash
+        ├── backup.rs               backup_export / backup_import (ZIP)
+        ├── peers/
+        │   ├── mod.rs              command peers_*, PeerState, pairing, rencana dan penerapan sinkronisasi
+        │   ├── auth.rs             HMAC-SHA256 untuk tanda tangan permintaan dan balasan
+        │   ├── store.rs            peers.json: id perangkat ini dan daftar perangkat tepercaya
+        │   ├── server.rs           server axum: hello, pair, inbox, sync/*
+        │   ├── client.rs           permintaan bertanda tangan ke perangkat lain
+        │   ├── discovery.rs        UDP 47233 + mDNS _onetype-peer._tcp
+        │   ├── sync.rs             manifest, rencana tiga arah, operasi file terjaga hash
+        │   └── tests.rs            uji loopback pairing dan sinkronisasi
         └── transfer/
             ├── mod.rs              command transfer_* dan TransferState
             ├── protocol.rs         tipe manifest, kode, sanitasi, batas
@@ -251,6 +270,48 @@ Keamanan dan batas:
 - Hanya alamat jaringan lokal (privat, link-local, CGNAT, atau satu subnet) yang dihubungi. Lalu lintas berupa HTTP biasa tanpa enkripsi, jadi gunakan di jaringan tepercaya (Wi-Fi rumah atau hotspot sendiri).
 
 Jika penerima tidak menemukan pengirim: pastikan kedua perangkat di Wi-Fi/hotspot yang sama, Wi-Fi tidak mengaktifkan *client/AP isolation* (umum di Wi-Fi publik), dan di Windows OneType diizinkan di firewall untuk jaringan **Private**. Memindai QR biasanya tetap berhasil walau mDNS/broadcast diblokir.
+
+## Fitur pustaka v2
+
+Semua data tambahan disimpan di folder tersembunyi `<root>/.onetype/`. `walk_files` dan `storage_scan` melewati nama yang diawali titik, jadi folder ini tidak tampil, tidak dicari, tidak ikut cadangan, dan tidak ikut sinkronisasi.
+
+- **Pencarian isi** (`search.rs`): membaca semua `.md`/`.txt`, mengembalikan baris yang cocok beserta kolom karakter. Frontend mengubah kolom karakter ke offset UTF-16 sebelum memindahkan kursor.
+- **Tautan `[[...]]`** (`links.rs`, `src/lib/links.ts`): urutan resolusi adalah folder yang sama, lalu `.md`, lalu jalur terdangkal, lalu abjad. Saat ganti nama atau pindah, `links_update` menulis ulang tautan di luar blok kode.
+- **Gambar** (`images.rs`): disimpan di `<folder catatan>/assets/` dengan nama unik `nama-N.ext`, file identik dipakai ulang, batas 25 MB. Body gambar dikirim mentah lewat IPC dengan header `x-note` dan `x-name`.
+- **Tag dan favorit** (`tags.rs`): tag diambil di luar kode dan judul, huruf kecil, tag angka saja diabaikan. Favorit disimpan sebagai jalur absolut di `settings.favorites` dan ikut berpindah saat ganti nama.
+- **Riwayat versi** (`history.rs`): satu versi paling sering tiap 10 menit, disimpan 30 hari, maksimal 50 versi, minimal 5 tetap disimpan, snapshot maksimal 5 MB.
+- **Tempat sampah** (`trash.rs`): item dipindah ke `.onetype/trash/<id>/` beserta metadata, dihapus permanen setelah 30 hari.
+- **Cadangan ZIP** (`backup.rs`): manifest `onetype-backup.json`, total maksimal 1 GB. Impor tidak pernah menimpa: file identik dilewati, file berbeda disimpan sebagai `nama N.ext`, entri tidak aman dilewati.
+
+## Perangkat tepercaya dan sinkronisasi
+
+**Identitas.** `app_data_dir/peers.json` menyimpan `id` acak 128 bit milik perangkat ini dan daftar perangkat tepercaya (`id`, nama, rahasia 32 byte dalam hex, sakelar `sync`, waktu ditambahkan/terlihat/sinkron, alamat terakhir).
+
+**Pairing.** Tuan rumah memanggil `peers_pair_host`: kode 6 digit berlaku 3 menit dan maksimal 5 percobaan. Server axum dinyalakan di TCP 47232 (port acak bila terpakai) dan menjawab kueri UDP 47233 serta mDNS `_onetype-peer._tcp.local.`. Perangkat yang bergabung mencari tuan rumah yang sedang pairing lalu menjalankan SPAKE2 (Ed25519, identitas `id` kedua pihak):
+
+1. `POST /v2/pair/start {id, name, msg, port}`. Tuan rumah membalas `{id, name, msg, confirm}` dengan `confirm = HMAC(K, "confirm-b", idA, idB)`.
+2. Penggabung memeriksa `confirm`, lalu `POST /v2/pair/finish {id, confirm}` dengan label `confirm-a`.
+3. Keduanya menyimpan `secret = HMAC(K, "onetype-pair-secret", idA, idB)`. Kode tidak pernah dikirim lewat jaringan, dan tebakan salah hanya bisa dicoba secara online.
+
+**Tanda tangan.** Setiap permintaan membawa `x-ot-device`, `x-ot-time`, `x-ot-nonce`, dan `x-ot-sig = HMAC(secret, "onetype-req-v1", method, path+query, time, nonce, sha256(body))`. Server menolak selisih waktu lebih dari 5 menit dan nonce yang sudah dipakai. Balasan ditandatangani dengan `HMAC(secret, "onetype-res-v1", nonce, status, sha256(body))` dan diperiksa klien. Data tidak dienkripsi, hanya diautentikasi.
+
+**Endpoint.** `GET /v2/hello` dan `/v2/pair/*` tanpa tanda tangan. Bertanda tangan: `POST /v2/inbox?name=` (simpan ke root, isi sama dilewati, nama bentrok dibuat unik), `GET /v2/sync/manifest`, `GET|PUT /v2/sync/file?rel=&expect=`, `POST /v2/sync/delete?rel=&expect=`, `POST /v2/sync/commit`, `POST /v2/unpair`. Rute sinkronisasi membalas 403 bila sakelar sinkronisasi untuk perangkat itu mati dan 412 bila folder penyimpanan belum dipilih. `PUT` dan `delete` membalas 409 bila hash file saat ini tidak sama dengan `expect` (`none` berarti file belum ada).
+
+**Sinkronisasi.** `peers_sync_plan` mengambil manifest kedua sisi (jalur relatif, ukuran, waktu, sha256; maksimal 25 MB per file dan 20.000 file) dan membandingkannya dengan base terakhir di `.onetype/sync/<id perangkat>.json`:
+
+| Lokal | Jauh | Hasil |
+| --- | --- | --- |
+| sama dengan jauh | | tidak ada perubahan |
+| sama dengan base | berubah | tarik |
+| berubah | sama dengan base | kirim |
+| keduanya berubah | | konflik, kecuali isinya sama setelah normalisasi baris (dikirim) |
+| sama dengan base | terhapus | hapus lokal (ke tempat sampah) |
+| terhapus | sama dengan base | hapus di perangkat lain |
+| berubah | terhapus, atau sebaliknya | dipertahankan dan disalin ke sisi yang kosong |
+
+`peers_sync_apply` menerapkan rencana dengan memeriksa hash di setiap langkah, menyimpan riwayat versi sebelum menimpa catatan, lalu menyimpan base baru di kedua sisi lewat `/v2/sync/commit`. Pilihan konflik: `replace` memakai versi perangkat lain, `keepBoth` menyimpan versi perangkat lain sebagai `nama (Perangkat).ext` di kedua sisi, `skip` memakai versi perangkat ini di kedua sisi. Langkah yang gagal mempertahankan entri base lama sehingga dicoba lagi pada sinkronisasi berikutnya.
+
+**Event.** `peers:inbox` (file masuk), `peers:changed` (perangkat lain mengubah file, frontend memuat ulang pustaka), `peers:paired` (perangkat dipasangkan atau dilepas dari sisi lain).
 
 ## Auto-Import Download (Android)
 

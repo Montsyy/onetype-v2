@@ -13,7 +13,7 @@
     type SyncPreview,
     type TrustedDevice,
   } from "../api/peers";
-  import type { Resolution } from "../api/transfer";
+  import { setMulticast, type Resolution } from "../api/transfer";
   import { errorMessage } from "../errors";
   import { formatModified } from "../format";
   import { t } from "../i18n/i18n.svelte";
@@ -198,11 +198,15 @@
   }
 
   onMount(() => {
+    setMulticast(true);
     ticker = setInterval(() => (now = Date.now()), 1000);
     void load();
   });
 
-  onDestroy(() => clearInterval(ticker));
+  onDestroy(() => {
+    clearInterval(ticker);
+    setMulticast(false);
+  });
 </script>
 
 <svelte:window {onkeydown} />
