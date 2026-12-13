@@ -5,13 +5,13 @@
 </script>
 
 <script lang="ts">
-  import { ask } from "@tauri-apps/plugin-dialog";
   import { canImportDownloads } from "../api/importer";
   import { isRelInside } from "../api/notes";
   import { errorMessage } from "../errors";
   import { formatModified, formatSize } from "../format";
   import { importer } from "../stores/importer.svelte";
   import { settings } from "../stores/settings.svelte";
+  import { confirmation } from "../stores/confirm.svelte";
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -68,11 +68,11 @@
 
   async function confirmDelete(note: NoteEntry) {
     menuFor = null;
-    const confirmed = await ask(`Hapus "${note.name}"? File akan dihapus permanen dari folder.`, {
+    const confirmed = await confirmation.ask({
       title: "Hapus file",
-      kind: "warning",
-      okLabel: "Hapus",
-      cancelLabel: "Batal",
+      message: `Hapus "${note.name}"? File akan dihapus permanen dari folder.`,
+      confirmLabel: "Hapus",
+      danger: true,
     });
     if (!confirmed) return;
     try {
@@ -87,10 +87,12 @@
     menuFor = null;
     const count = workspace.folderCounts.get(folder.rel) ?? 0;
     const detail = count > 0 ? ` beserta ${count} file catatan di dalamnya` : "";
-    const confirmed = await ask(
-      `Hapus folder "${folder.name}"${detail}? Seluruh isi folder akan dihapus permanen.`,
-      { title: "Hapus folder", kind: "warning", okLabel: "Hapus", cancelLabel: "Batal" },
-    );
+    const confirmed = await confirmation.ask({
+      title: "Hapus folder",
+      message: `Hapus folder "${folder.name}"${detail}? Seluruh isi folder akan dihapus permanen.`,
+      confirmLabel: "Hapus",
+      danger: true,
+    });
     if (!confirmed) return;
     try {
       await workspace.deleteFolder(folder);

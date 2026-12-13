@@ -1,15 +1,5 @@
-import { onBackButtonPress } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import {
-  cancel as cancelScanner,
-  checkPermissions,
-  Format,
-  openAppSettings,
-  requestPermissions,
-  scan,
-} from "@tauri-apps/plugin-barcode-scanner";
-import { UserError } from "../errors";
 import { androidBridge, isAndroid } from "../platform";
 import { scanner } from "../stores/scanner.svelte";
 
@@ -159,31 +149,15 @@ export function parseQrPayload(text: string): ConnectTarget | null {
 
 export const canScan = isAndroid;
 
-export async function scanQr(): Promise<string | null> {
-  if (!canScan) return null;
-  let permission = await checkPermissions();
-  if (permission !== "granted") permission = await requestPermissions();
-  if (permission !== "granted") {
-    throw new UserError("Izin kamera ditolak. Aktifkan izin Kamera untuk OneType di Pengaturan, atau masukkan kode secara manual.", "permission");
-  }
-
-  scanner.active = true;
-  const back = await onBackButtonPress(() => void cancelScanner()).catch(() => null);
-  try {
-    const result = await scan({ formats: [Format.QRCode], windowed: true });
-    return result.content;
-  } catch (error) {
-    const message = String((error as { message?: string })?.message ?? error).toLowerCase();
-    if (message.includes("cancel")) return null;
-    throw error;
-  } finally {
-    scanner.active = false;
-    await back?.unregister().catch(() => undefined);
-  }
+export function scanQr(): Promise<string | null> {
+  if (!canScan) return Promise.resolve(null);
+  return scanner.open((text) => parseQrPayload(text) !== null);
 }
 
-export function stopScan(): Promise<void> {
-  return cancelScanner().catch(() => undefined);
+export function stopScan() {
+  scanner.cancel();
 }
 
-export { openAppSettings };
+export function openAppSettings() {
+  androidBridge()?.openAppSettings();
+}

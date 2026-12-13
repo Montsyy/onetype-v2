@@ -28,6 +28,7 @@
   import Sidebar, { type MoveTarget } from "./lib/components/Sidebar.svelte";
   import StorageSetup from "./lib/components/StorageSetup.svelte";
   import Toasts from "./lib/components/Toasts.svelte";
+  import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
 
   type DialogState =
     | { type: "createNote"; folder: string }
@@ -159,10 +160,6 @@
     }
   }
 
-  $effect(() => {
-    document.documentElement.classList.toggle("ot-scanning", scanner.active);
-  });
-
   onMount(() => {
     const disposeTheme = themeState.init();
     const media = window.matchMedia("(min-width: 768px)");
@@ -235,7 +232,6 @@
 
 <svelte:window {onkeydown} />
 
-<div class="contents {scanner.active ? 'invisible' : ''}">
 <div class="flex h-full flex-col">
   {#if booting}
     <div class="flex flex-1 items-center justify-center text-sm text-zinc-500">Memuat...</div>
@@ -444,8 +440,8 @@
   <ReceiveDialog initialFolder={workspace.currentFolder} onclose={() => (dialog = null)} onopened={onNoteOpened} />
 {/if}
 
+<ConfirmDialog />
 <Toasts />
-</div>
 
 {#if scanner.active}
   <ScanOverlay />

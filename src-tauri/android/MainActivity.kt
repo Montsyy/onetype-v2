@@ -157,6 +157,16 @@ class MainActivity : TauriActivity() {
     return lock.isHeld
   }
 
+  private fun openAppSettings() {
+    runOnUiThread {
+      val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", packageName, null)
+      )
+      runCatching { startActivity(intent) }
+    }
+  }
+
   private fun deviceName(): String {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
       val name = runCatching {
@@ -198,6 +208,9 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun deviceName(): String = this@MainActivity.deviceName()
+
+    @JavascriptInterface
+    fun openAppSettings() = this@MainActivity.openAppSettings()
 
     @JavascriptInterface
     fun setDarkTheme(dark: Boolean) {

@@ -7,6 +7,7 @@ export interface AndroidBridge {
   setMulticastLock(enabled: boolean): boolean;
   setDarkTheme(dark: boolean): void;
   deviceName(): string;
+  openAppSettings(): void;
 }
 
 declare global {

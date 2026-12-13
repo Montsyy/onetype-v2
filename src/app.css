@@ -66,11 +66,6 @@ body {
   overscroll-behavior: none;
 }
 
-html.ot-scanning,
-html.ot-scanning body {
-  background: transparent !important;
-}
-
 .ot-scan-frame {
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
 }

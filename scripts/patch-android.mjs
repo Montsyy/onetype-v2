@@ -47,6 +47,37 @@ if (missing.length > 0) {
   changes.push(...missing.map(([name]) => name.split(".").pop()));
 }
 
+const configChanges = [
+  "orientation",
+  "keyboardHidden",
+  "keyboard",
+  "screenSize",
+  "smallestScreenSize",
+  "screenLayout",
+  "locale",
+  "layoutDirection",
+  "uiMode",
+  "density",
+  "fontScale",
+  "fontWeightAdjustment",
+  "navigation",
+  "touchscreen",
+  "colorMode",
+  "mcc",
+  "mnc",
+];
+const configPattern = /android:configChanges="([^"]*)"/;
+const currentConfig = manifest.match(configPattern);
+if (currentConfig) {
+  const values = new Set(currentConfig[1].split("|").filter(Boolean));
+  const missingConfig = configChanges.filter((value) => !values.has(value));
+  if (missingConfig.length > 0) {
+    const merged = [...values, ...missingConfig].join("|");
+    manifest = manifest.replace(configPattern, `android:configChanges="${merged}"`);
+    changes.push(`configChanges +${missingConfig.length}`);
+  }
+}
+
 if (!manifest.includes("android:requestLegacyExternalStorage")) {
   manifest = manifest.replace(/<application\b/, '<application\n        android:requestLegacyExternalStorage="true"');
   changes.push("requestLegacyExternalStorage");

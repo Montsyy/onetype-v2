@@ -11,8 +11,8 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 │        │                         │                                  │                       │
 │  stores/*.svelte.ts ── plugin-store (settings.json: folder, tema, folder terbuka, auto-import)
 │        │                         │                                  │                       │
-│  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file/folder)   plugin-barcode-scanner
-│  window.OneTypeAndroid (bridge Kotlin: SAF, izin All Files, MulticastLock, nama perangkat) │
+│  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file/folder)   getUserMedia + jsQR │
+│  window.OneTypeAndroid (bridge Kotlin: SAF, izin, MulticastLock, nama perangkat)          │
 └────────────────────────────────────────────┬──────────────────────────────────────────────┘
                                              │ invoke / event (IPC)
 ┌────────────────────────────────────────────┴──────────────────────────────────────────────┐
@@ -31,7 +31,7 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 
 1. Pengirim memilih file lalu menekan **Buat kode**. Rust membaca file (hanya dari folder aktif), membuat kode 6 digit, menyalakan server axum di port acak, mengiklankan `_onetype._tcp.local.` lewat mDNS, dan menjawab UDP broadcast di port 47231.
 2. UI pengirim menampilkan QR berisi `{"v":1,"ip","port","token","ips":[...]}` beserta kode pendek dan hitung mundur 10 menit.
-3. Penerima memindai QR (Android, `tauri-plugin-barcode-scanner`) **atau** mengetik kode. Dengan QR, penerima langsung menghubungi IP yang tertera. Dengan kode, penerima mencari pengirim lewat mDNS dan UDP broadcast secara paralel lalu mencoba kode ke setiap kandidat.
+3. Penerima memindai QR (Android, kamera WebView lewat `getUserMedia` dan decoder `jsQR`) **atau** mengetik kode. Dengan QR, penerima langsung menghubungi IP yang tertera. Dengan kode, penerima mencari pengirim lewat mDNS dan UDP broadcast secara paralel lalu mencoba kode ke setiap kandidat.
 4. Penerima mengambil `GET /v1/manifest` dan `GET /v1/files/{id}` dengan header `x-onetype-token`, menyimpan file ke folder tujuan (struktur subfolder ikut dibuat), lalu `POST /v1/done`. Server pengirim langsung mati.
 
 ## Struktur folder
@@ -59,6 +59,8 @@ onetype-v2/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
 │       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
+│       ├── qr/
+│       │   └── decoder.ts          decode frame kamera: BarcodeDetector bila ada, jsQR sebagai cadangan
 │       │   └── importer.ts         import_md_from_downloads
 │       ├── editor/
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
@@ -68,19 +70,19 @@ onetype-v2/
 │       │   ├── settings.svelte.ts  plugin-store (settings.json)
 │       │   ├── workspace.svelte.ts pohon folder, file aktif, auto-save, operasi folder
 │       │   ├── importer.svelte.ts  auto-import Download (pemicu, throttle, toast)
-│       │   ├── scanner.svelte.ts   status pemindaian QR
+│       │   ├── scanner.svelte.ts   sesi pemindaian QR (promise, validasi, tombol back via history)
+│       │   ├── confirm.svelte.ts   dialog konfirmasi di dalam aplikasi
 │       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
-│                                   SendDialog, ReceiveDialog, ScanOverlay, NoteView, EditorPane,
-│                                   PreviewPane, AppearanceMenu, Toasts, Icon
+│                                   SendDialog, ReceiveDialog, ScanOverlay, ConfirmDialog, NoteView,
+│                                   EditorPane, PreviewPane, AppearanceMenu, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
     ├── tauri.conf.json
     ├── capabilities/
-    │   ├── default.json            core, dialog, store, fs (+ scope dasar)
-    │   └── mobile.json             barcode-scanner (android, iOS)
+    │   └── default.json            core, dialog, store, fs (+ scope dasar)
     ├── android/
     │   └── MainActivity.kt         template yang disalin ke gen/android saat CI
     ├── icons/                      ikon desktop + android/mipmap-*
@@ -187,7 +189,9 @@ Jika penerima tidak menemukan pengirim: pastikan kedua perangkat di Wi-Fi/hotspo
 - Akses folder bebas memakai izin `MANAGE_EXTERNAL_STORAGE` (cocok untuk sideload/pribadi). Aplikasi akan membuka layar pengaturan "Akses semua file" saat pertama memilih folder.
 - Folder dipilih lewat Storage Access Framework, lalu URI dikonversi menjadi path biasa (mis. `/storage/emulated/0/Documents/Catatan`).
 - `MulticastLock` diaktifkan selama dialog Kirim/Terima terbuka agar mDNS/UDP broadcast bisa diterima.
-- Izin kamera diminta saat memindai QR. Tombol kembali (back) membatalkan pemindaian.
+- Pemindai QR berjalan di dalam WebView (`getUserMedia` + `jsQR`), bukan plugin native, sehingga tetap berfungsi walau Activity dibuat ulang oleh sistem. Izin kamera diminta saat pertama memindai. Tombol kembali (back) membatalkan pemindaian. QR selain kode OneType diabaikan dan pemindaian berlanjut.
+- Konfirmasi hapus memakai dialog di dalam aplikasi, bukan dialog native, dengan alasan yang sama.
+- `scripts/patch-android.mjs` menambahkan `configChanges` (density, fontScale, colorMode, dan lainnya) agar Activity tidak dibuat ulang saat pengaturan tampilan sistem berubah.
 
 **Windows**
 - Saat pertama kali mengirim file, Windows Defender Firewall akan meminta izin. Pilih **Private networks**. Profil jaringan Wi-Fi juga harus *Private*, bukan *Public*.
