@@ -5,7 +5,51 @@
 
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Roboto Mono", monospace;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Roboto Mono", "Droid Sans Mono", monospace;
+}
+
+:root {
+  --ot-fg: #18181b;
+  --ot-muted: #71717a;
+  --ot-mark: #a1a1aa;
+  --ot-link: #0284c7;
+  --ot-code: #be185d;
+  --ot-code-bg: rgb(244 244 245);
+  --ot-caret: #0284c7;
+  --ot-selection: rgb(14 165 233 / 0.22);
+  --ot-active-line: rgb(24 24 27 / 0.035);
+  --ot-panel: #fafafa;
+  --ot-border: #e4e4e7;
+  --ot-tok-keyword: #7c3aed;
+  --ot-tok-string: #15803d;
+  --ot-tok-comment: #71717a;
+  --ot-tok-number: #c2410c;
+  --ot-tok-type: #0e7490;
+  --ot-tok-property: #1d4ed8;
+  --ot-tok-function: #b45309;
+  --ot-tok-invalid: #dc2626;
+}
+
+.dark {
+  --ot-fg: #f4f4f5;
+  --ot-muted: #a1a1aa;
+  --ot-mark: #52525b;
+  --ot-link: #38bdf8;
+  --ot-code: #f472b6;
+  --ot-code-bg: rgb(39 39 42);
+  --ot-caret: #38bdf8;
+  --ot-selection: rgb(56 189 248 / 0.25);
+  --ot-active-line: rgb(255 255 255 / 0.04);
+  --ot-panel: #18181b;
+  --ot-border: #27272a;
+  --ot-tok-keyword: #c084fc;
+  --ot-tok-string: #86efac;
+  --ot-tok-comment: #71717a;
+  --ot-tok-number: #fdba74;
+  --ot-tok-type: #67e8f9;
+  --ot-tok-property: #93c5fd;
+  --ot-tok-function: #fcd34d;
+  --ot-tok-invalid: #f87171;
 }
 
 html,
@@ -20,4 +64,78 @@ body {
     env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-preview pre code .tok-keyword,
+.ot-preview pre code .tok-modifier,
+.ot-preview pre code .tok-operatorKeyword,
+.ot-preview pre code .tok-controlKeyword {
+  color: var(--ot-tok-keyword);
+}
+.ot-preview pre code .tok-string,
+.ot-preview pre code .tok-string2,
+.ot-preview pre code .tok-inserted {
+  color: var(--ot-tok-string);
+}
+.ot-preview pre code .tok-comment,
+.ot-preview pre code .tok-meta {
+  color: var(--ot-tok-comment);
+  font-style: italic;
+}
+.ot-preview pre code .tok-number,
+.ot-preview pre code .tok-bool,
+.ot-preview pre code .tok-atom,
+.ot-preview pre code .tok-literal {
+  color: var(--ot-tok-number);
+}
+.ot-preview pre code .tok-typeName,
+.ot-preview pre code .tok-className,
+.ot-preview pre code .tok-namespace {
+  color: var(--ot-tok-type);
+}
+.ot-preview pre code .tok-propertyName,
+.ot-preview pre code .tok-attributeName {
+  color: var(--ot-tok-property);
+}
+.ot-preview pre code .tok-variableName.tok-definition,
+.ot-preview pre code .tok-macroName {
+  color: var(--ot-tok-function);
+}
+.ot-preview pre code .tok-invalid,
+.ot-preview pre code .tok-deleted {
+  color: var(--ot-tok-invalid);
+}
+.ot-preview .ot-blocked-image {
+  @apply inline-block rounded border border-dashed border-zinc-300 px-2 py-1 text-xs text-zinc-500 dark:border-zinc-700;
+}
+
+.ot-preview li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.25em;
+}
+.ot-preview li > input[type="checkbox"] {
+  margin: 0 0.5em 0 0;
+  vertical-align: middle;
+}
+.ot-preview table {
+  display: block;
+  overflow-x: auto;
+}
+.ot-preview :not(pre) > code {
+  background: var(--ot-code-bg);
+  border-radius: 0.3em;
+  padding: 0.15em 0.35em;
+  font-weight: 500;
+}
+.ot-preview pre {
+  background: var(--ot-code-bg);
+  color: var(--ot-fg);
 }

@@ -4,13 +4,14 @@
   import { splitName, uniqueBaseName, type NoteEntry, type NoteKind } from "./lib/api/notes";
   import { errorMessage } from "./lib/errors";
   import { isAndroid } from "./lib/platform";
-  import { initTheme } from "./lib/theme";
-  import { settings } from "./lib/stores/settings.svelte";
+  import { FONT_SIZE_MAX, FONT_SIZE_MIN, settings, type ViewMode } from "./lib/stores/settings.svelte";
+  import { themeState } from "./lib/stores/theme.svelte";
   import { toasts } from "./lib/stores/toast.svelte";
   import { workspace, type SaveState } from "./lib/stores/workspace.svelte";
-  import Icon from "./lib/components/Icon.svelte";
+  import AppearanceMenu from "./lib/components/AppearanceMenu.svelte";
+  import Icon, { type IconName } from "./lib/components/Icon.svelte";
   import NameDialog from "./lib/components/NameDialog.svelte";
-  import PlainEditor from "./lib/components/PlainEditor.svelte";
+  import NoteView from "./lib/components/NoteView.svelte";
   import Sidebar from "./lib/components/Sidebar.svelte";
   import StorageSetup from "./lib/components/StorageSetup.svelte";
   import Toasts from "./lib/components/Toasts.svelte";
@@ -21,6 +22,7 @@
   let showSetup = $state(false);
   let setupError = $state<string | null>(null);
   let wide = $state(true);
+  let splitCapable = $state(true);
   let sidebarOpen = $state(true);
   let nameDialog = $state<NameDialogState | null>(null);
   let lastRefresh = 0;
@@ -32,6 +34,31 @@
     saved: "Tersimpan",
     error: "Gagal menyimpan",
   };
+
+  const viewModes: { value: ViewMode; label: string; icon: IconName }[] = [
+    { value: "edit", label: "Edit", icon: "pencil" },
+    { value: "split", label: "Berdampingan", icon: "columns" },
+    { value: "preview", label: "Preview", icon: "eye" },
+  ];
+
+  const isMarkdown = $derived(workspace.active?.kind === "md");
+  const viewMode = $derived<ViewMode>(
+    !isMarkdown ? "edit" : settings.viewMode === "split" && !splitCapable ? "edit" : settings.viewMode,
+  );
+
+  function setViewMode(mode: ViewMode) {
+    void settings.update("viewMode", mode);
+  }
+
+  function togglePreview() {
+    if (!isMarkdown) return;
+    setViewMode(viewMode === "preview" ? "edit" : "preview");
+  }
+
+  function changeFontSize(delta: number | null) {
+    const next = delta === null ? 16 : settings.fontSize + delta;
+    void settings.update("fontSize", Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, next)));
+  }
 
   const createSuggestion = $derived(
     uniqueBaseName("Catatan baru", "md", workspace.notes.map((note) => note.name)),
@@ -79,18 +106,34 @@
     } else if (key === "n") {
       event.preventDefault();
       nameDialog = { mode: "create" };
+    } else if (key === "e") {
+      event.preventDefault();
+      togglePreview();
+    } else if (key === "=" || key === "+") {
+      event.preventDefault();
+      changeFontSize(1);
+    } else if (key === "-") {
+      event.preventDefault();
+      changeFontSize(-1);
+    } else if (key === "0") {
+      event.preventDefault();
+      changeFontSize(null);
     }
   }
 
   onMount(() => {
-    const disposeTheme = initTheme();
+    const disposeTheme = themeState.init();
     const media = window.matchMedia("(min-width: 768px)");
+    const splitMedia = window.matchMedia("(min-width: 1024px)");
     const applyLayout = () => {
       wide = media.matches;
       sidebarOpen = wide || !workspace.active;
     };
+    const applySplit = () => (splitCapable = splitMedia.matches);
     applyLayout();
+    applySplit();
     media.addEventListener("change", applyLayout);
+    splitMedia.addEventListener("change", applySplit);
 
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void workspace.flush();
@@ -133,6 +176,7 @@
     return () => {
       disposeTheme();
       media.removeEventListener("change", applyLayout);
+      splitMedia.removeEventListener("change", applySplit);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", refreshSoon);
       unlistenClose?.();
@@ -201,6 +245,40 @@
         {/if}
       {/if}
 
+      {#if isMarkdown}
+        {#if wide}
+          <div class="flex items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800" role="group" aria-label="Mode tampilan">
+            {#each viewModes as option (option.value)}
+              {#if option.value !== "split" || splitCapable}
+                <button
+                  type="button"
+                  class="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition {viewMode === option.value
+                    ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'}"
+                  aria-pressed={viewMode === option.value}
+                  title={option.value === "split" ? option.label : `${option.label} (Ctrl+E)`}
+                  onclick={() => setViewMode(option.value)}
+                >
+                  <Icon name={option.icon} class="h-4 w-4" />
+                  <span class="hidden lg:inline">{option.label}</span>
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            aria-label={viewMode === "preview" ? "Kembali ke editor" : "Lihat preview"}
+            onclick={togglePreview}
+          >
+            <Icon name={viewMode === "preview" ? "pencil" : "eye"} class="h-[18px] w-[18px]" />
+          </button>
+        {/if}
+      {/if}
+
+      <AppearanceMenu />
+
       {#if workspace.active}
         <button
           type="button"
@@ -241,7 +319,7 @@
 
       <main class="flex min-w-0 flex-1 flex-col">
         {#if workspace.active}
-          <PlainEditor />
+          <NoteView mode={viewMode} />
         {:else}
           <div class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-zinc-500">
             <Icon name="file" class="h-10 w-10 text-zinc-300 dark:text-zinc-700" strokeWidth={1.4} />

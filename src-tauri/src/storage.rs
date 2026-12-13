@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
 
 use crate::error::{AppError, AppResult};
@@ -38,6 +38,7 @@ pub fn activate(app: &AppHandle, raw: &str) -> AppResult<StorageDir> {
     probe_writable(&dir)?;
 
     app.fs_scope().allow_directory(&dir, true)?;
+    app.asset_protocol_scope().allow_directory(&dir, true)?;
 
     let name = dir
         .file_name()

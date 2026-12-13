@@ -1,18 +1,38 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
 
 export type SortMode = "modified" | "name";
+export type ViewMode = "edit" | "split" | "preview";
+export type ThemePreference = "system" | "light" | "dark";
+export type EditorFont = "mono" | "sans";
 
 export interface SettingsData {
   storageDir: string | null;
   lastOpenedFile: string | null;
   sortMode: SortMode;
+  viewMode: ViewMode;
+  theme: ThemePreference;
+  fontSize: number;
+  editorFont: EditorFont;
+  lineNumbers: boolean;
 }
+
+export const FONT_SIZE_MIN = 12;
+export const FONT_SIZE_MAX = 24;
 
 const DEFAULTS: SettingsData = {
   storageDir: null,
   lastOpenedFile: null,
   sortMode: "modified",
+  viewMode: "edit",
+  theme: "system",
+  fontSize: 16,
+  editorFont: "mono",
+  lineNumbers: false,
 };
+
+function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
+  return options.includes(value as T) ? (value as T) : fallback;
+}
 
 class Settings {
   #store = new LazyStore("settings.json", { defaults: { ...DEFAULTS }, autoSave: 300 });
@@ -21,16 +41,30 @@ class Settings {
   storageDir = $state<string | null>(DEFAULTS.storageDir);
   lastOpenedFile = $state<string | null>(DEFAULTS.lastOpenedFile);
   sortMode = $state<SortMode>(DEFAULTS.sortMode);
+  viewMode = $state<ViewMode>(DEFAULTS.viewMode);
+  theme = $state<ThemePreference>(DEFAULTS.theme);
+  fontSize = $state(DEFAULTS.fontSize);
+  editorFont = $state<EditorFont>(DEFAULTS.editorFont);
+  lineNumbers = $state(DEFAULTS.lineNumbers);
 
   async load(): Promise<void> {
-    const [storageDir, lastOpenedFile, sortMode] = await Promise.all([
-      this.#store.get<string | null>("storageDir"),
-      this.#store.get<string | null>("lastOpenedFile"),
-      this.#store.get<SortMode>("sortMode"),
-    ]);
-    this.storageDir = storageDir ?? DEFAULTS.storageDir;
-    this.lastOpenedFile = lastOpenedFile ?? DEFAULTS.lastOpenedFile;
-    this.sortMode = sortMode === "name" ? "name" : "modified";
+    const entries = await Promise.all(
+      (Object.keys(DEFAULTS) as (keyof SettingsData)[]).map(
+        async (key) => [key, await this.#store.get(key)] as const,
+      ),
+    );
+    const raw = Object.fromEntries(entries) as Partial<Record<keyof SettingsData, unknown>>;
+    this.storageDir = typeof raw.storageDir === "string" ? raw.storageDir : null;
+    this.lastOpenedFile = typeof raw.lastOpenedFile === "string" ? raw.lastOpenedFile : null;
+    this.sortMode = oneOf(raw.sortMode, ["modified", "name"], DEFAULTS.sortMode);
+    this.viewMode = oneOf(raw.viewMode, ["edit", "split", "preview"], DEFAULTS.viewMode);
+    this.theme = oneOf(raw.theme, ["system", "light", "dark"], DEFAULTS.theme);
+    this.editorFont = oneOf(raw.editorFont, ["mono", "sans"], DEFAULTS.editorFont);
+    this.lineNumbers = raw.lineNumbers === true;
+    const size = Number(raw.fontSize);
+    this.fontSize = Number.isFinite(size)
+      ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))
+      : DEFAULTS.fontSize;
     this.loaded = true;
   }
 

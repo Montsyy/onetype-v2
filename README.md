@@ -54,15 +54,20 @@ onetype-v2/
 │       ├── platform.ts             deteksi Android + bridge Kotlin (OneTypeAndroid)
 │       ├── errors.ts               normalisasi error Rust/plugin ke pesan ramah
 │       ├── format.ts               waktu relatif & ukuran file
-│       ├── theme.ts                tema gelap/terang mengikuti sistem
 │       ├── api/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   └── notes.ts            CRUD file via plugin-fs, validasi nama, simpan atomik
+│       ├── editor/
+│       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
+│       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
+│       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan
 │       ├── stores/
-│       │   ├── settings.svelte.ts  plugin-store (settings.json)
+│       │   ├── settings.svelte.ts  plugin-store (settings.json): folder, mode tampilan, tema, huruf
 │       │   ├── workspace.svelte.ts daftar file, file aktif, auto-save
+│       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
 │       │   └── toast.svelte.ts
-│       └── components/             StorageSetup, Sidebar, NameDialog, PlainEditor, Toasts, Icon
+│       └── components/             StorageSetup, Sidebar, NameDialog, NoteView, EditorPane,
+│                                   PreviewPane, AppearanceMenu, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
@@ -77,7 +82,7 @@ onetype-v2/
         ├── main.rs
         ├── lib.rs                  registrasi plugin + command
         ├── error.rs                AppError {kind, message} untuk frontend
-        ├── storage.rs              storage_activate: buat/validasi folder, uji tulis, fs scope
+        ├── storage.rs              storage_activate: buat/validasi folder, uji tulis, fs & asset scope
         └── transfer/               (modul 3)
 ```
 
@@ -115,6 +120,19 @@ Lalu tambahkan di **Settings → Secrets and variables → Actions**:
 | `ANDROID_KEYSTORE_PASSWORD` | password keystore |
 | `ANDROID_KEY_ALIAS` | `onetype` |
 | `ANDROID_KEY_PASSWORD` | password key (boleh sama) |
+
+## Editor
+
+| Fitur | `.md` | `.txt` |
+|-------|-------|--------|
+| Highlight sintaks (termasuk blok kode berbahasa) | Ya | Teks biasa |
+| Mode Edit / Berdampingan (layar lebar) / Preview | Ya | Edit saja |
+| Toolbar format + Enter melanjutkan daftar | Ya | Undo, redo, cari |
+| Cari & ganti, undo per file, auto-save | Ya | Ya |
+
+Pintasan: `Ctrl+S` simpan, `Ctrl+N` file baru, `Ctrl+E` Edit/Preview, `Ctrl+B` tebal, `Ctrl+I` miring, `Ctrl+K` tautan, `Ctrl+F` cari, `Ctrl+=`/`Ctrl+-`/`Ctrl+0` ukuran huruf.
+
+Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat dari folder penyimpanan lewat asset protocol, gambar dan tautan internet tidak dibuka, tautan ke `.md`/`.txt` lain di folder yang sama membuka file tersebut.
 
 ## Catatan platform
 
