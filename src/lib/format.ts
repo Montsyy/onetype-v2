@@ -4,6 +4,7 @@ interface Formatters {
   relative: Intl.RelativeTimeFormat;
   dateShort: Intl.DateTimeFormat;
   dateLong: Intl.DateTimeFormat;
+  dateTime: Intl.DateTimeFormat;
 }
 
 const cache = new Map<string, Formatters>();
@@ -16,6 +17,7 @@ function formatters(): Formatters {
       relative: new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
       dateShort: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }),
       dateLong: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }),
+      dateTime: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
     };
     cache.set(locale, entry);
   }
@@ -39,4 +41,8 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatDateTime(ms: number): string {
+  return formatters().dateTime.format(new Date(ms));
 }

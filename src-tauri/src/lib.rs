@@ -1,4 +1,5 @@
 mod error;
+mod history;
 mod i18n;
 mod import;
 mod library;
@@ -58,7 +59,12 @@ pub fn run() {
             trash::trash_list,
             trash::trash_restore,
             trash::trash_delete,
-            trash::trash_empty
+            trash::trash_empty,
+            history::history_capture,
+            history::history_list,
+            history::history_read,
+            history::history_compare,
+            history::history_rename
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

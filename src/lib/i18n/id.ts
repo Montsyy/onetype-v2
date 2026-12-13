@@ -390,6 +390,17 @@ export const id = {
   "trash.restored": '"{name}" dipulihkan.',
   "trash.restoredRenamed": '"{name}" dipulihkan sebagai "{rel}" karena nama aslinya sudah dipakai.',
   "trash.emptied": "Tempat sampah dikosongkan.",
+  "history.open": "Riwayat versi",
+  "history.title": "Riwayat versi",
+  "history.subtitle": "{name}",
+  "history.hint": "OneType menyimpan versi lama setiap kali catatan diubah, paling sering sekali per 10 menit, selama 30 hari.",
+  "history.empty": "Belum ada versi lama. Versi pertama tersimpan saat catatan ini diubah lagi.",
+  "history.current": "Sekarang",
+  "history.thisVersion": "Versi ini",
+  "history.restore": "Pulihkan versi ini",
+  "history.restored": "Versi {time} dipulihkan. Isi sebelumnya ikut tersimpan di riwayat.",
+  "history.same": "Versi ini sama dengan isi sekarang.",
+  "history.versions": "{count} versi",
 };
 
 export type Messages = typeof id;

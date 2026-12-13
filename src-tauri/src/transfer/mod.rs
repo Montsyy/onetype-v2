@@ -449,9 +449,28 @@ pub async fn resolve_pending(pending: Vec<PendingFile>, choices: &[Choice]) -> V
 #[tauri::command]
 pub async fn transfer_resolve(
     state: State<'_, TransferState>,
+    storage: State<'_, StorageState>,
     choices: Vec<Choice>,
 ) -> AppResult<Vec<Resolved>> {
     let pending = std::mem::take(&mut *lock(&state.pending));
+    if let Some(root) = storage.current() {
+        let targets: Vec<PathBuf> = pending
+            .iter()
+            .filter(|file| {
+                choices
+                    .iter()
+                    .any(|choice| choice.id == file.id && choice.action == Resolution::Replace)
+            })
+            .map(|file| file.target.clone())
+            .collect();
+        let _ = crate::library::blocking(move || {
+            for target in targets {
+                crate::history::capture(&root, &target);
+            }
+            Ok(())
+        })
+        .await;
+    }
     Ok(resolve_pending(pending, &choices).await)
 }
 

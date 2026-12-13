@@ -9,12 +9,14 @@
     onoutline,
     onprint,
     onexport,
+    onhistory,
   }: {
     outline?: boolean;
     busy?: boolean;
     onoutline: () => void;
     onprint: () => void;
     onexport: () => void;
+    onhistory?: () => void;
   } = $props();
 
   let open = $state(false);
@@ -72,6 +74,9 @@
     >
       {#if outline}
         {@render item("toc", t("outline.title"), onoutline, true)}
+      {/if}
+      {#if onhistory}
+        {@render item("clock", t("history.open"), onhistory)}
       {/if}
       {@render item("printer", t("note.print"), onprint)}
       {@render item("export", t("note.exportHtml"), onexport)}

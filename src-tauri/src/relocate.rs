@@ -379,6 +379,14 @@ pub fn apply(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
+    let base = job.destination.parent().unwrap_or(&job.root).to_path_buf();
+    for choice in choices {
+        if choice.action == Resolution::Replace {
+            if let Some(path) = crate::library::rel_path(&choice.rel) {
+                crate::history::capture(&job.root, &base.join(path));
+            }
+        }
+    }
     apply_entry(&job.source, &job.destination, &rel, choices, &mut outcome)?;
     outcome.source_remains = job.source.exists();
     Ok(outcome)

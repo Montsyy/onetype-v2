@@ -41,6 +41,7 @@
   import Toasts from "./lib/components/Toasts.svelte";
   import MoveReviewDialog from "./lib/components/MoveReviewDialog.svelte";
   import TrashDialog from "./lib/components/TrashDialog.svelte";
+  import HistoryDialog from "./lib/components/HistoryDialog.svelte";
   import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
   import { moveReview } from "./lib/stores/moveReview.svelte";
 
@@ -53,7 +54,8 @@
     | { type: "send"; paths: string[] }
     | { type: "receive" }
     | { type: "about"; tab: AboutTab }
-    | { type: "trash" };
+    | { type: "trash" }
+    | { type: "history" };
 
   let booting = $state(true);
   let showSetup = $state(false);
@@ -432,6 +434,7 @@
           onoutline={() => (outlineOpen = true)}
           onprint={printActive}
           onexport={exportActive}
+          onhistory={workspace.active.external ? undefined : () => (dialog = { type: "history" })}
         />
       {/if}
 
@@ -562,6 +565,8 @@
   <AboutDialog initialTab={dialog.tab} onclose={() => (dialog = null)} />
 {:else if dialog?.type === "trash"}
   <TrashDialog onclose={() => (dialog = null)} />
+{:else if dialog?.type === "history"}
+  <HistoryDialog onclose={() => (dialog = null)} />
 {/if}
 
 {#if moveReview.request}

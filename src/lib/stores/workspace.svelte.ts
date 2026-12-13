@@ -25,6 +25,7 @@ import { activateStorage, type StorageDir } from "../api/storage";
 import { errorMessage, UserError } from "../errors";
 import { t } from "../i18n/i18n.svelte";
 import { applyMove, checkMove, type MoveConflict, type MoveOutcome } from "../api/relocate";
+import { captureHistory, renameHistory } from "../api/history";
 import { moveToTrash, restoreTrash, type RestoredItem, type TrashItem } from "../api/trash";
 import type { Resolution } from "../api/transfer";
 import { settings } from "./settings.svelte";
@@ -350,6 +351,7 @@ class Workspace {
   }
 
   async #relocate(oldPath: string, newPath: string, oldRel: string, newRel: string): Promise<void> {
+    await renameHistory([{ from: oldPath, to: newPath }]).catch(() => undefined);
     if (this.active && isInside(this.active.path, oldPath)) {
       const path = newPath + this.active.path.slice(oldPath.length);
       const folder = newRel + this.active.folder.slice(oldRel.length);
@@ -430,6 +432,7 @@ class Workspace {
   }
 
   async #afterMove(outcome: MoveOutcome): Promise<void> {
+    await renameHistory(outcome.moved).catch(() => undefined);
     const remap = (path: string): string | null => {
       for (const change of outcome.moved) {
         if (path === change.from) return change.to;
@@ -470,6 +473,7 @@ class Workspace {
     const isActive = this.active?.path === note.path;
     if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeMove"));
     const moved = await moveNote(note, this.folderPath(target), target);
+    await renameHistory([{ from: note.path, to: moved.path }]).catch(() => undefined);
     this.notes = this.notes.map((item) => (item.path === note.path ? moved : item));
     if (isActive) {
       this.active = moved;
@@ -483,6 +487,7 @@ class Workspace {
     const isActive = this.active?.path === note.path;
     if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeRename"));
     const renamed = await renameNote(note, base, kind);
+    if (renamed.path !== note.path) await renameHistory([{ from: note.path, to: renamed.path }]).catch(() => undefined);
     this.notes = this.notes.map((item) => (item.path === note.path ? renamed : item));
     if (isActive) {
       this.active = renamed;
@@ -504,12 +509,23 @@ class Workspace {
     return item;
   }
 
+  async restoreVersion(text: string): Promise<boolean> {
+    const note = this.active;
+    if (!note || !(await this.flush())) return false;
+    await captureHistory(note.path, true).catch(() => false);
+    this.content = text;
+    this.dirty = true;
+    this.docVersion++;
+    return this.flush();
+  }
+
   async #save(): Promise<boolean> {
     const note = this.active;
     if (!note || !this.dirty) return true;
     const snapshot = this.content;
     this.saveState = "saving";
     try {
+      if (!note.external) await captureHistory(note.path).catch(() => false);
       const info = await writeNote(note.path, snapshot);
       const saved = { ...note, ...info };
       this.#knownModified = info.modified;
