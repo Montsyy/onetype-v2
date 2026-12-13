@@ -225,6 +225,8 @@ Press `Ctrl+F` or the magnifying glass icon in the toolbar to search the open no
 
 Type at least two characters in the search box above the file list. File names that match are shown as usual, and the **Inside notes** section lists every note whose text contains your search, with the matching lines underneath. Press a line to open the note at exactly that spot. Hidden folders, such as the trash and version history, are never searched.
 
+![Search results inside notes](docs/screenshots/26-search-in-notes.png)
+
 ## Links between notes
 
 Write `[[Note name]]` to link to another note. As you type `[[`, OneType suggests notes from your library.
@@ -236,6 +238,8 @@ Write `[[Note name]]` to link to another note. As you type `[[`, OneType suggest
 
 When two notes have the same name, the one in the same folder wins. When you rename or move a note, OneType updates every link that points to it and tells you how many it changed.
 
+![Suggestions while typing a link](docs/screenshots/27-link-suggestions.png)
+
 ## Images
 
 You can add pictures to a Markdown note in three ways:
@@ -246,19 +250,27 @@ You can add pictures to a Markdown note in three ways:
 
 Each image is saved in an `assets` folder next to the note, and a Markdown image link is added where the cursor is. Pasting the same image twice reuses the existing file. Images can be up to 25 MB each. They are included when you print, save as PDF, or export to HTML.
 
+![An image and note links in Preview](docs/screenshots/28-images-links.png)
+
 ## Tags and favorites
 
 Write `#tag` anywhere in a note, for example `#work` or `#study/thesis`. Tags appear above the file list. Press one to show only the notes with that tag, and press it again to show everything. A tag like `#study` also matches `#study/thesis`. Tags inside code blocks and headings are ignored. In Preview, tags can be clicked too.
 
 To pin a note, choose **Add to favorites** in the **⋯** menu of a file or of the open note. Favorites appear at the top of the file list and follow the note when it's renamed or moved.
 
+![Tags and favorites in the file list](docs/screenshots/29-tags-favorites.png)
+
 ## Version history
 
 OneType keeps earlier versions of each note while you work, at most one every 10 minutes, for 30 days. Open a note and choose **Version history** in the note actions menu. Pick a version to see what changed compared to the current text, then press **Restore this version**. The current text is saved to the history first, so restoring can always be undone.
 
+![Version history of a note](docs/screenshots/30-version-history.png)
+
 ## Trash
 
 Deleting a note or folder moves it to the trash instead of removing it. Press **Undo** in the message that appears, or open **Settings**, then **Library**, then **Trash**, to restore it later. Restored items go back to their original folder, with a new name if something else took their place. Items are deleted permanently after 30 days, or right away when you press **Delete forever** or **Empty trash**.
+
+![Trash](docs/screenshots/31-trash.png)
 
 ## Print, PDF, and HTML export
 
@@ -366,12 +378,16 @@ Pair two devices once, and from then on you can send notes without a code and ke
 
 The code is never sent over the network. Both devices use it to agree on a secret key, and every later request between them is signed with that key. A wrong code is rejected, and the code stops working after five wrong attempts.
 
+![Pairing code for a trusted device](docs/screenshots/37-pair-code.png)
+
 **Managing devices**
 
 The **Trusted devices** list shows each paired device, whether it is reachable right now, and when it was last synced.
 
 - **Sync** turns syncing with that device on or off. While it's off, neither device can sync with the other, but sending files still works.
 - **Remove** stops trusting the device on both sides. Your notes are not deleted. Pair again to reconnect.
+
+![List of trusted devices](docs/screenshots/32-trusted-devices.png)
 
 **Syncing**
 
@@ -392,6 +408,8 @@ If there is anything to do, you see a summary first. When the same file was chan
 
 Press **Sync now** to apply, or **Cancel** to change nothing. Every note that gets overwritten is saved to its version history first.
 
+![Reviewing a sync before applying it](docs/screenshots/33-sync-review.png)
+
 **Sending to a trusted device**
 
 In the **Send** window, pick the notes and press the name of a trusted device under **Send to a trusted device**. The notes arrive in the other device's storage folder right away. If a note with the same name and content already exists there, it is skipped; otherwise it is saved with a new name.
@@ -411,7 +429,8 @@ To restore, press **Import backup (ZIP)** and pick the file. Importing never ove
 - To turn off automatic import, switch off **Auto-import Downloads** in the same menu.
 
 <p>
-  <img src="docs/screenshots/13-android-settings.png" alt="Appearance and Auto-import settings on Android" width="260">
+  <img src="docs/screenshots/13-android-settings.png" alt="Settings on Android" width="260">
+  <img src="docs/screenshots/36-android-appearance.png" alt="Appearance settings on Android" width="260">
 </p>
 
 ## Appearance and settings
@@ -432,7 +451,11 @@ Press the **Settings** icon (the sliders icon) in the top right corner to open t
 
 Windows such as Trash or Send close when you press `Esc` or click anywhere outside them. The reload button next to the folder name spins while the file list is refreshed and shows a check mark when it is done.
 
-![Dark theme and appearance settings](docs/screenshots/07-dark-theme.png)
+![Settings menu](docs/screenshots/34-settings.png)
+
+![Library settings](docs/screenshots/35-settings-library.png)
+
+![Dark theme with the Appearance section open](docs/screenshots/07-dark-theme.png)
 
 ## English and Indonesian
 
