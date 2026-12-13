@@ -24,6 +24,7 @@ export interface SettingsData {
   searchWholeWord: boolean;
   searchRegexp: boolean;
   receiveKeepFolders: boolean;
+  favorites: string[];
 }
 
 export const FONT_SIZE_MIN = 12;
@@ -55,6 +56,7 @@ const DEFAULTS: SettingsData = {
   searchWholeWord: false,
   searchRegexp: false,
   receiveKeepFolders: false,
+  favorites: [],
 };
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -82,6 +84,7 @@ class Settings {
   searchWholeWord = $state(DEFAULTS.searchWholeWord);
   searchRegexp = $state(DEFAULTS.searchRegexp);
   receiveKeepFolders = $state(DEFAULTS.receiveKeepFolders);
+  favorites = $state<string[]>([]);
 
   async load(): Promise<void> {
     const entries = await Promise.all(
@@ -108,6 +111,9 @@ class Settings {
     this.searchWholeWord = raw.searchWholeWord === true;
     this.searchRegexp = raw.searchRegexp === true;
     this.receiveKeepFolders = raw.receiveKeepFolders === true;
+    this.favorites = Array.isArray(raw.favorites)
+      ? raw.favorites.filter((item): item is string => typeof item === "string")
+      : [];
     const size = Number(raw.fontSize);
     this.fontSize = Number.isFinite(size)
       ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))

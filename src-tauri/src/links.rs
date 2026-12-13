@@ -125,7 +125,7 @@ pub fn resolve<'a>(target: &str, from_folder: &str, notes: &'a [String]) -> Opti
     )
 }
 
-fn code_mask(text: &str) -> Vec<bool> {
+pub fn code_mask(text: &str) -> Vec<bool> {
     let mut mask = vec![false; text.len()];
     let mut fence: Option<(char, usize)> = None;
     let mut offset = 0;

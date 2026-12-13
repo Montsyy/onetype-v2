@@ -27,6 +27,8 @@ import { t } from "../i18n/i18n.svelte";
 import { applyMove, checkMove, type MoveConflict, type MoveOutcome } from "../api/relocate";
 import { captureHistory, renameHistory } from "../api/history";
 import { updateLinks } from "../api/links";
+import { scanTags } from "../api/tags";
+import { extractTags, tagMatches } from "../tags";
 import { moveToTrash, restoreTrash, type RestoredItem, type TrashItem } from "../api/trash";
 import type { Resolution } from "../api/transfer";
 import { settings } from "./settings.svelte";
@@ -46,6 +48,8 @@ class Workspace {
   truncated = $state(false);
   loading = $state(false);
   query = $state("");
+  tagFilter = $state<string | null>(null);
+  noteTags = $state.raw<Map<string, string[]>>(new Map());
   active = $state<NoteEntry | null>(null);
   content = $state("");
   dirty = $state(false);
@@ -61,11 +65,83 @@ class Workspace {
 
   visibleNotes = $derived.by(() => {
     const query = this.query.trim().toLowerCase();
-    if (!query) return this.sortedNotes;
+    const tag = this.tagFilter;
+    if (!query && !tag) return this.sortedNotes;
     return this.sortedNotes.filter(
-      (note) => note.name.toLowerCase().includes(query) || note.folder.toLowerCase().includes(query),
+      (note) =>
+        (!tag || tagMatches(this.noteTags.get(note.path), tag)) &&
+        (!query || note.name.toLowerCase().includes(query) || note.folder.toLowerCase().includes(query)),
     );
   });
+
+  allTags = $derived.by(() => {
+    const counts = new Map<string, number>();
+    const known = new Set(this.notes.map((note) => note.path));
+    for (const [path, tags] of this.noteTags) {
+      if (!known.has(path)) continue;
+      for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return Array.from(counts, ([name, count]) => ({ name, count })).sort(
+      (a, b) => b.count - a.count || collator.compare(a.name, b.name),
+    );
+  });
+
+  favoriteNotes = $derived.by(() => {
+    const byPath = new Map(this.notes.map((note) => [note.path, note]));
+    return settings.favorites.map((path) => byPath.get(path)).filter((note): note is NoteEntry => !!note);
+  });
+
+  isFavorite(path: string): boolean {
+    return settings.favorites.includes(path);
+  }
+
+  async toggleFavorite(note: NoteEntry): Promise<boolean> {
+    const on = !this.isFavorite(note.path);
+    await settings.update(
+      "favorites",
+      on ? [...settings.favorites, note.path] : settings.favorites.filter((path) => path !== note.path),
+    );
+    return on;
+  }
+
+  setTagFilter(tag: string | null): void {
+    this.tagFilter = tag ? tag.toLowerCase() : null;
+  }
+
+  async #remapFavorites(changes: { from: string; to: string }[], removed: string[] = []): Promise<void> {
+    if (settings.favorites.length === 0) return;
+    const next = settings.favorites
+      .filter((path) => !removed.some((gone) => path === gone || isInside(path, gone)))
+      .map((path) => {
+        for (const change of changes) {
+          if (path === change.from) return change.to;
+          if (isInside(path, change.from)) return change.to + path.slice(change.from.length);
+        }
+        return path;
+      });
+    if (next.some((path, index) => path !== settings.favorites[index]) || next.length !== settings.favorites.length) {
+      await settings.update("favorites", next);
+    }
+  }
+
+  async loadTags(): Promise<void> {
+    try {
+      const list = await scanTags();
+      this.noteTags = new Map(list.map((item) => [item.path, item.tags]));
+    } catch {
+      return;
+    }
+  }
+
+  #setNoteTags(path: string, text: string): void {
+    const tags = extractTags(text);
+    const previous = this.noteTags.get(path) ?? [];
+    if (tags.length === previous.length && tags.every((tag, index) => tag === previous[index])) return;
+    const next = new Map(this.noteTags);
+    if (tags.length) next.set(path, tags);
+    else next.delete(path);
+    this.noteTags = next;
+  }
 
   folderChildren = $derived.by(() => {
     const map = new Map<string, FolderEntry[]>();
@@ -131,6 +207,7 @@ class Workspace {
     if (changed) {
       this.#closeActive();
       this.query = "";
+      this.tagFilter = null;
       this.currentFolder = "";
     }
     await settings.update("storageDir", info.path, true);
@@ -148,6 +225,7 @@ class Workspace {
       const result = await scanStorage();
       this.notes = result.notes;
       this.folders = result.folders;
+      void this.loadTags();
       if (result.truncated && !this.truncated) {
         toasts.show(t("ws.tooLarge"), "error", 6000);
       }
@@ -391,6 +469,7 @@ class Workspace {
     await settings.update("expandedFolders", settings.expandedFolders.map(remap));
     this.currentFolder = remap(this.currentFolder);
     await this.#updateLinks([{ from: oldPath, to: newPath }]);
+    await this.#remapFavorites([{ from: oldPath, to: newPath }]);
     await this.refresh();
   }
 
@@ -428,6 +507,7 @@ class Workspace {
       settings.expandedFolders.filter((rel) => !isRelInside(rel, folder.rel)),
     );
     if (isRelInside(this.currentFolder, folder.rel)) this.currentFolder = folder.parent;
+    await this.#remapFavorites([], [folder.path]);
     await this.refresh();
     return item;
   }
@@ -483,6 +563,7 @@ class Workspace {
       }
     }
     await this.#updateLinks(linkChanges);
+    await this.#remapFavorites(linkChanges, outcome.replaced);
     await this.refresh();
     const current = this.active;
     if (!current) return;
@@ -512,6 +593,8 @@ class Workspace {
       await settings.update("lastOpenedFile", moved.path);
     }
     await this.#updateLinks([{ from: note.path, to: moved.path }]);
+    await this.#remapFavorites([{ from: note.path, to: moved.path }]);
+    void this.loadTags();
     await this.reveal(target);
     return moved;
   }
@@ -528,6 +611,8 @@ class Workspace {
       await settings.update("lastOpenedFile", renamed.path);
     }
     await this.#updateLinks([{ from: note.path, to: renamed.path }]);
+    await this.#remapFavorites([{ from: note.path, to: renamed.path }]);
+    void this.loadTags();
     return renamed;
   }
 
@@ -536,6 +621,7 @@ class Workspace {
     if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeDelete"));
     const item = await moveToTrash(note.path);
     this.notes = this.notes.filter((entry) => entry.path !== note.path);
+    await this.#remapFavorites([], [note.path]);
     if (isActive) {
       this.#closeActive();
       await settings.update("lastOpenedFile", null);
@@ -562,6 +648,7 @@ class Workspace {
       if (!note.external) await captureHistory(note.path).catch(() => false);
       const info = await writeNote(note.path, snapshot);
       const saved = { ...note, ...info };
+      if (!note.external && note.kind === "md") this.#setNoteTags(note.path, snapshot);
       this.#knownModified = info.modified;
       if (!note.external) {
         this.notes = this.notes.some((item) => item.path === note.path)

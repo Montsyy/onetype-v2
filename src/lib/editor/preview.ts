@@ -49,6 +49,25 @@ const marked = new Marked({
   },
   extensions: [
     {
+      name: "hashtag",
+      level: "inline",
+      start(src: string) {
+        const match = /(^|[\s([,;"'])#[\p{L}\p{N}_]/u.exec(src);
+        return match ? match.index + match[1].length : undefined;
+      },
+      tokenizer(src: string) {
+        const match = /^#([\p{L}\p{N}_/-]+)/u.exec(src);
+        if (!match) return undefined;
+        const name = match[1].replace(/[/-]+$/, "");
+        if (!name || /^\d+$/.test(name) || name.startsWith("/") || Array.from(name).length > 64) return undefined;
+        return { type: "hashtag", raw: `#${name}`, name };
+      },
+      renderer(token) {
+        const name = (token as unknown as { name: string }).name;
+        return `<a href="#" class="ot-tag" data-tag="${escapeHtml(name.toLowerCase())}">#${escapeHtml(name)}</a>`;
+      },
+    },
+    {
       name: "wikilink",
       level: "inline",
       start(src: string) {
@@ -70,6 +89,16 @@ const marked = new Marked({
     },
   ],
 });
+
+function finishTags(root: ParentNode, options: RenderOptions): void {
+  if (options.linkExists) return;
+  root.querySelectorAll<HTMLAnchorElement>("a[data-tag]").forEach((anchor) => {
+    const span = document.createElement("span");
+    span.className = "ot-tag";
+    span.textContent = anchor.textContent;
+    anchor.replaceWith(span);
+  });
+}
 
 function finishWikilinks(root: ParentNode, options: RenderOptions): void {
   root.querySelectorAll<HTMLAnchorElement>("a[data-wikilink]").forEach((anchor) => {
@@ -238,6 +267,7 @@ export async function renderMarkdown(
     }) ?? document.createDocumentFragment();
   assignHeadingIds(fragment);
   finishWikilinks(fragment, options);
+  finishTags(fragment, options);
   resolveImages(fragment, dir, options);
   hardenInputs(fragment);
   if (options.tasks) enableTasks(fragment, source);

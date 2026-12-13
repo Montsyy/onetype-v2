@@ -44,7 +44,17 @@
 
   let menuFor = $state<string | null>(null);
 
-  const searching = $derived(workspace.query.trim().length > 0);
+  const searching = $derived(workspace.query.trim().length > 0 || workspace.tagFilter !== null);
+  const nameQuery = $derived(workspace.query.trim().length > 0);
+  let tagsExpanded = $state(false);
+  const TAG_LIMIT = 8;
+  const shownTags = $derived(tagsExpanded ? workspace.allTags : workspace.allTags.slice(0, TAG_LIMIT));
+
+  async function toggleFavorite(note: NoteEntry) {
+    menuFor = null;
+    const on = await workspace.toggleFavorite(note);
+    toasts.show(t(on ? "favorites.added" : "favorites.removed", { name: note.name }));
+  }
   let contentHits = $state<SearchHit[]>([]);
   let contentTruncated = $state(false);
   let contentLoading = $state(false);
@@ -258,9 +268,10 @@
   </button>
 {/snippet}
 
-{#snippet noteRow(note: NoteEntry, depth: number, showFolder: boolean)}
+{#snippet noteRow(note: NoteEntry, depth: number, showFolder: boolean, scope = "")}
   {@const isActive = workspace.active?.path === note.path}
   {@const key = `n:${note.path}`}
+  {@const menuKey = scope + key}
   <li role="treeitem" aria-selected={isActive} in:slide={{ duration: 180 }}>
     <div
       data-drag={key}
@@ -280,19 +291,29 @@
           class="h-4 w-4 shrink-0 {note.kind === 'md' ? 'text-sky-600' : 'text-zinc-500'}"
         />
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm">{note.name}</span>
+          <span class="flex items-center gap-1">
+            <span class="truncate text-sm">{note.name}</span>
+            {#if workspace.isFavorite(note.path)}
+              <Icon name="star" class="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" strokeWidth={1.5} />
+            {/if}
+          </span>
           <span class="block truncate text-[11px] text-zinc-500">
-            {#if showFolder && note.folder}{workspace.folderLabel(note.folder)} · {/if}{formatModified(note.modified)} · {formatSize(
+            {#if showFolder && note.folder}{`${workspace.folderLabel(note.folder)} · `}{/if}{formatModified(note.modified)} · {formatSize(
               note.size,
             )}
             {#if isActive && workspace.dirty}<span class="text-amber-600" transition:fade> · {t("sidebar.unsaved")}</span>{/if}
           </span>
         </span>
       </button>
-      {@render menuButton(key, note.name)}
+      {@render menuButton(menuKey, note.name)}
 
-      {#if menuFor === key}
+      {#if menuFor === menuKey}
         <div data-note-menu class="{menuClass} w-44" in:pop out:fade={{ duration: 100 }}>
+          {@render menuItem(
+            "star",
+            workspace.isFavorite(note.path) ? t("favorites.remove") : t("favorites.add"),
+            () => void toggleFavorite(note),
+          )}
           {@render menuItem("pencil", t("menu.rename"), act(() => onrename(note)))}
           {@render menuItem("move", t("menu.move"), act(() => onmove({ kind: "note", note })))}
           {@render menuItem("send", t("menu.sendLan"), act(() => onsend([note.path])))}
@@ -422,6 +443,48 @@
         class="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-sm outline-none transition-colors focus:border-sky-500 dark:border-zinc-800 dark:bg-zinc-950"
       />
     </div>
+    {#if workspace.allTags.length > 0 || workspace.tagFilter}
+      <div class="flex flex-wrap items-center gap-1" data-testid="tag-list" aria-label={t("tags.label")}>
+        {#if workspace.tagFilter && !workspace.allTags.some((tag) => tag.name === workspace.tagFilter)}
+          <button
+            type="button"
+            class="ot-press flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-xs text-white"
+            onclick={() => workspace.setTagFilter(null)}
+          >
+            #{workspace.tagFilter}
+            <Icon name="x" class="h-3 w-3" />
+          </button>
+        {/if}
+        {#each shownTags as tag (tag.name)}
+          {@const on = workspace.tagFilter === tag.name}
+          <button
+            type="button"
+            class="ot-press flex items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors {on
+              ? 'bg-sky-600 text-white'
+              : 'bg-zinc-200/70 text-zinc-600 hover:bg-zinc-300/70 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'}"
+            aria-pressed={on}
+            data-testid="tag-chip"
+            onclick={() => workspace.setTagFilter(on ? null : tag.name)}
+          >
+            #{tag.name}
+            {#if on}
+              <Icon name="x" class="h-3 w-3" />
+            {:else}
+              <span class="text-[10px] opacity-60 tabular-nums">{tag.count}</span>
+            {/if}
+          </button>
+        {/each}
+        {#if workspace.allTags.length > TAG_LIMIT}
+          <button
+            type="button"
+            class="rounded-full px-2 py-0.5 text-xs text-sky-700 hover:underline dark:text-sky-400"
+            onclick={() => (tagsExpanded = !tagsExpanded)}
+          >
+            {tagsExpanded ? t("tags.less") : t("tags.more", { count: workspace.allTags.length - TAG_LIMIT })}
+          </button>
+        {/if}
+      </div>
+    {/if}
     <div class="flex gap-2">
       <button
         type="button"
@@ -480,7 +543,9 @@
     {#if searching}
       {#if workspace.visibleNotes.length > 0}
         <li class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase" role="none">
-          {t("search.byName")}
+          {workspace.tagFilter && !nameQuery
+            ? t("tags.notesWith", { tag: workspace.tagFilter })
+            : t("search.byName")}
         </li>
       {/if}
       {#each workspace.visibleNotes as note (note.path)}
@@ -544,6 +609,19 @@
         {workspace.loading ? t("common.loading") : t("sidebar.empty")}
       </li>
     {:else}
+      {#if workspace.favoriteNotes.length > 0}
+        <li class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase" role="none">
+          {t("favorites.title")}
+        </li>
+        <li role="none" data-testid="favorites">
+          <ul role="group">
+            {#each workspace.favoriteNotes as note (note.path)}
+              {@render noteRow(note, 0, true, "fav:")}
+            {/each}
+          </ul>
+        </li>
+        <li class="mx-3 my-1.5 border-t border-zinc-200 dark:border-zinc-800" role="none"></li>
+      {/if}
       {#each rootFolders as folder (folder.rel)}
         {@render folderRow(folder, 0)}
       {/each}

@@ -10,6 +10,7 @@ mod open;
 mod relocate;
 mod search;
 mod storage;
+mod tags;
 mod transfer;
 mod trash;
 
@@ -74,7 +75,8 @@ pub fn run() {
             images::image_save,
             images::image_import,
             backup::backup_export,
-            backup::backup_import
+            backup::backup_import,
+            tags::tags_scan
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

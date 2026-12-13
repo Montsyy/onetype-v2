@@ -100,6 +100,10 @@
       const anchor = element.closest("a");
       if (!anchor) return;
       event.preventDefault();
+      if (anchor.dataset.tag !== undefined) {
+        workspace.setTagFilter(anchor.dataset.tag);
+        return;
+      }
       if (anchor.dataset.wikilink !== undefined) {
         await followWikilink(anchor.dataset.wikilink, anchor.dataset.heading ?? "");
         return;

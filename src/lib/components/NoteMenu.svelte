@@ -10,6 +10,8 @@
     onprint,
     onexport,
     onhistory,
+    favorite = null,
+    onfavorite,
   }: {
     outline?: boolean;
     busy?: boolean;
@@ -17,6 +19,8 @@
     onprint: () => void;
     onexport: () => void;
     onhistory?: () => void;
+    favorite?: boolean | null;
+    onfavorite?: () => void;
   } = $props();
 
   let open = $state(false);
@@ -74,6 +78,9 @@
     >
       {#if outline}
         {@render item("toc", t("outline.title"), onoutline, true)}
+      {/if}
+      {#if onfavorite && favorite !== null}
+        {@render item("star", favorite ? t("favorites.remove") : t("favorites.add"), onfavorite)}
       {/if}
       {#if onhistory}
         {@render item("clock", t("history.open"), onhistory)}

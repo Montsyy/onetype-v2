@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { runBackupExport, runBackupImport } from "./lib/backupFlow";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import {
     splitName,
@@ -23,6 +22,7 @@
   import { scanner } from "./lib/stores/scanner.svelte";
   import { themeState } from "./lib/stores/theme.svelte";
   import { toasts } from "./lib/stores/toast.svelte";
+  import { runBackupExport, runBackupImport } from "./lib/backupFlow";
   import { workspace, type SaveState } from "./lib/stores/workspace.svelte";
   import AboutDialog, { type AboutTab } from "./lib/components/AboutDialog.svelte";
   import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
@@ -100,6 +100,10 @@
 
   $effect(() => {
     document.documentElement.classList.toggle("ot-reduce-motion", !settings.animations);
+  });
+
+  $effect(() => {
+    if (workspace.tagFilter && !untrack(() => wide)) sidebarOpen = true;
   });
 
   $effect(() => {
@@ -444,6 +448,14 @@
           onprint={printActive}
           onexport={exportActive}
           onhistory={workspace.active.external ? undefined : () => (dialog = { type: "history" })}
+          favorite={workspace.active.external ? null : workspace.isFavorite(workspace.active.path)}
+          onfavorite={() => {
+            const note = workspace.active;
+            if (!note) return;
+            void workspace.toggleFavorite(note).then((on) =>
+              toasts.show(t(on ? "favorites.added" : "favorites.removed", { name: note.name })),
+            );
+          }}
         />
       {/if}
 

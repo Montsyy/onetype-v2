@@ -434,6 +434,15 @@ export const id = {
   "backup.renamed": "{count} disimpan dengan nama baru",
   "backup.identical": "{count} sudah sama",
   "backup.skipped": "{count} dilewati",
+  "favorites.title": "Favorit",
+  "favorites.add": "Tambah ke favorit",
+  "favorites.remove": "Hapus dari favorit",
+  "favorites.added": "\"{name}\" ditambahkan ke favorit.",
+  "favorites.removed": "\"{name}\" dihapus dari favorit.",
+  "tags.label": "Tag",
+  "tags.more": "+{count} lainnya",
+  "tags.less": "Lebih sedikit",
+  "tags.notesWith": "Catatan dengan #{tag}",
 };
 
 export type Messages = typeof id;

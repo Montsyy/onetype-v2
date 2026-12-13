@@ -433,4 +433,13 @@ export const en: Messages = {
   "backup.renamed": "{count} saved under a new name",
   "backup.identical": "{count} already the same",
   "backup.skipped": "{count} skipped",
+  "favorites.title": "Favorites",
+  "favorites.add": "Add to favorites",
+  "favorites.remove": "Remove from favorites",
+  "favorites.added": "\"{name}\" added to favorites.",
+  "favorites.removed": "\"{name}\" removed from favorites.",
+  "tags.label": "Tags",
+  "tags.more": "+{count} more",
+  "tags.less": "Show less",
+  "tags.notesWith": "Notes tagged #{tag}",
 };
