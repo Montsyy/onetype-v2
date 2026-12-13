@@ -39,6 +39,8 @@
   import Sidebar, { type MoveTarget } from "./lib/components/Sidebar.svelte";
   import StorageSetup from "./lib/components/StorageSetup.svelte";
   import Toasts from "./lib/components/Toasts.svelte";
+  import MoveReviewDialog from "./lib/components/MoveReviewDialog.svelte";
+  import { moveReview } from "./lib/stores/moveReview.svelte";
 
   type DialogState =
     | { type: "createNote"; folder: string }
@@ -553,6 +555,9 @@
   <AboutDialog initialTab={dialog.tab} onclose={() => (dialog = null)} />
 {/if}
 
+{#if moveReview.request}
+  <MoveReviewDialog request={moveReview.request} />
+{/if}
 <ConfirmDialog />
 <Toasts />
 

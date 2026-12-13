@@ -4,7 +4,8 @@
   import { errorMessage } from "../errors";
   import { t } from "../i18n/i18n.svelte";
   import { fade, sheet } from "../motion";
-  import { toasts } from "../stores/toast.svelte";
+  import { moveItem } from "../moveFlow";
+  import { moveReview } from "../stores/moveReview.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import type { MoveTarget } from "./Sidebar.svelte";
   import FolderPicker from "./FolderPicker.svelte";
@@ -29,9 +30,7 @@
     busy = true;
     error = null;
     try {
-      if (item.kind === "note") await workspace.moveNote(item.note, destination);
-      else await workspace.moveFolder(item.folder, destination);
-      toasts.show(t("move.done", { name, folder: workspace.folderLabel(destination) }), "success");
+      await moveItem(item, destination);
       onclose();
     } catch (problem) {
       error = errorMessage(problem);
@@ -41,7 +40,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && !busy) onclose();
+    if (event.key === "Escape" && !busy && !moveReview.request) onclose();
   }
 </script>
 

@@ -54,7 +54,7 @@ const DEFAULTS: SettingsData = {
   searchCaseSensitive: false,
   searchWholeWord: false,
   searchRegexp: false,
-  receiveKeepFolders: true,
+  receiveKeepFolders: false,
 };
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -107,7 +107,7 @@ class Settings {
     this.searchCaseSensitive = raw.searchCaseSensitive === true;
     this.searchWholeWord = raw.searchWholeWord === true;
     this.searchRegexp = raw.searchRegexp === true;
-    this.receiveKeepFolders = raw.receiveKeepFolders !== false;
+    this.receiveKeepFolders = raw.receiveKeepFolders === true;
     const size = Number(raw.fontSize);
     this.fontSize = Number.isFinite(size)
       ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))

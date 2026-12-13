@@ -1,5 +1,5 @@
 mod client;
-mod conflict;
+pub(crate) mod conflict;
 mod discovery;
 mod network;
 mod protocol;
