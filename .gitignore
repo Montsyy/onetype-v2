@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-windows/
+dist-android/
+*.log
+*.local
+.DS_Store
+Thumbs.db
+.idea/
+*.jks
+*.keystore

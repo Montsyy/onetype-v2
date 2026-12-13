@@ -1,0 +1,98 @@
+import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const tauriDir = join(root, "src-tauri");
+const androidDir = join(tauriDir, "gen", "android");
+const appMain = join(androidDir, "app", "src", "main");
+const manifestPath = join(appMain, "AndroidManifest.xml");
+
+if (!existsSync(manifestPath)) {
+  console.error(`[patch-android] ${manifestPath} tidak ditemukan. Jalankan "npx tauri android init" terlebih dahulu.`);
+  process.exit(1);
+}
+
+const permissions = [
+  ["android.permission.INTERNET"],
+  ["android.permission.ACCESS_NETWORK_STATE"],
+  ["android.permission.ACCESS_WIFI_STATE"],
+  ["android.permission.CHANGE_WIFI_MULTICAST_STATE"],
+  ["android.permission.CAMERA"],
+  ["android.permission.VIBRATE"],
+  ["android.permission.READ_EXTERNAL_STORAGE", 'android:maxSdkVersion="32"'],
+  ["android.permission.WRITE_EXTERNAL_STORAGE", 'android:maxSdkVersion="29"'],
+  ["android.permission.MANAGE_EXTERNAL_STORAGE", 'tools:ignore="ScopedStorage"'],
+];
+
+let manifest = readFileSync(manifestPath, "utf8");
+const changes = [];
+
+if (!manifest.includes('xmlns:tools="http://schemas.android.com/tools"')) {
+  manifest = manifest.replace(
+    /<manifest\b([^>]*?)>/,
+    '<manifest$1\n    xmlns:tools="http://schemas.android.com/tools">',
+  );
+  changes.push("xmlns:tools");
+}
+
+const missing = permissions.filter(
+  ([name]) => !new RegExp(`android:name="${name.replace(/\./g, "\\.")}"`).test(manifest),
+);
+if (missing.length > 0) {
+  const lines = missing
+    .map(([name, extra]) => `    <uses-permission android:name="${name}"${extra ? ` ${extra}` : ""} />`)
+    .join("\n");
+  manifest = manifest.replace(/(<manifest\b[^>]*>)/, `$1\n${lines}`);
+  changes.push(...missing.map(([name]) => name.split(".").pop()));
+}
+
+if (!manifest.includes("android:requestLegacyExternalStorage")) {
+  manifest = manifest.replace(/<application\b/, '<application\n        android:requestLegacyExternalStorage="true"');
+  changes.push("requestLegacyExternalStorage");
+}
+
+writeFileSync(manifestPath, manifest);
+
+function findFile(dir, name) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      const found = findFile(full, name);
+      if (found) return found;
+    } else if (entry === name && !full.includes("generated")) {
+      return full;
+    }
+  }
+  return null;
+}
+
+const activityPath = findFile(join(appMain, "java"), "MainActivity.kt");
+if (!activityPath) {
+  console.error("[patch-android] MainActivity.kt tidak ditemukan di gen/android.");
+  process.exit(1);
+}
+const pkg = readFileSync(activityPath, "utf8").match(/^package\s+([\w.`]+)/m)?.[1];
+if (!pkg) {
+  console.error("[patch-android] Nama package MainActivity tidak terbaca.");
+  process.exit(1);
+}
+const template = readFileSync(join(tauriDir, "android", "MainActivity.kt"), "utf8");
+writeFileSync(activityPath, template.replace("__PACKAGE__", pkg));
+changes.push(`MainActivity (${pkg})`);
+
+const proguardPath = join(androidDir, "app", "proguard-rules.pro");
+const keepRule = "-keepclassmembers class * {\n    @android.webkit.JavascriptInterface <methods>;\n}\n-keepattributes JavascriptInterface\n";
+const proguard = existsSync(proguardPath) ? readFileSync(proguardPath, "utf8") : "";
+if (!proguard.includes("@android.webkit.JavascriptInterface <methods>")) {
+  writeFileSync(proguardPath, `${proguard.trimEnd()}\n\n${keepRule}`);
+  changes.push("proguard JavascriptInterface");
+}
+
+const iconSource = join(tauriDir, "icons", "android");
+if (existsSync(iconSource)) {
+  cpSync(iconSource, join(appMain, "res"), { recursive: true, force: true });
+  changes.push("launcher icons");
+}
+
+console.log(`[patch-android] Selesai: ${changes.join(", ")}`);

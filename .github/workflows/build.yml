@@ -1,0 +1,195 @@
+name: Build OneType
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows (.exe)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: windows
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check frontend
+        run: npm run check
+
+      - name: Build Tauri app
+        run: npx tauri build --ci
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Copy-Item -Destination dist-windows/
+          Copy-Item src-tauri/target/release/OneType.exe "dist-windows/OneType-$version-portable.exe"
+          Get-ChildItem dist-windows
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OneType-windows
+          path: dist-windows/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    name: Android (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 27.3.13750724
+      BUILD_TOOLS_VERSION: 37.0.0
+      ANDROID_PLATFORM: android-37.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install NDK, build-tools & platform
+        run: |
+          sdkmanager --install "ndk;${NDK_VERSION}" "build-tools;${BUILD_TOOLS_VERSION}" "platforms;${ANDROID_PLATFORM}" > /dev/null
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Initialize Android project
+        run: |
+          if [ ! -f src-tauri/gen/android/app/src/main/AndroidManifest.xml ]; then
+            npx tauri android init --ci --skip-targets-install
+          fi
+
+      - name: Inject Android permissions & MainActivity
+        run: npm run android:patch
+
+      - name: Build APK (arm64)
+        run: npx tauri android build --apk --target aarch64 --ci
+
+      - name: Restore CI keystore
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.onetype-ci-keystore
+          key: onetype-ci-keystore-v1
+
+      - name: Sign APK
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -n 1)
+          if [ -z "$UNSIGNED" ]; then
+            echo "::error::APK release tidak ditemukan"
+            find src-tauri/gen/android/app/build/outputs -name '*.apk' || true
+            exit 1
+          fi
+          BT="${ANDROID_HOME}/build-tools/${BUILD_TOOLS_VERSION}"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
+            KEYSTORE="${RUNNER_TEMP}/release.jks"
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "$KEYSTORE"
+            KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS}"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diset. APK ditandatangani dengan keystore CI dari cache."
+            KEYSTORE="$HOME/.onetype-ci-keystore/ci.jks"
+            KS_PASS="onetype-ci"
+            KEY_ALIAS="onetype"
+            KEY_PASS="onetype-ci"
+            if [ ! -f "$KEYSTORE" ]; then
+              mkdir -p "$(dirname "$KEYSTORE")"
+              keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
+                -storepass "$KS_PASS" -keypass "$KEY_PASS" -alias "$KEY_ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=OneType CI"
+              echo "keystore-generated=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+          mkdir -p dist-android
+          OUT="dist-android/OneType-${VERSION}-arm64.apk"
+          "$BT/zipalign" -P 16 -f 4 "$UNSIGNED" "${RUNNER_TEMP}/aligned.apk"
+          "$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass "pass:${KS_PASS}" \
+            --ks-key-alias "$KEY_ALIAS" --key-pass "pass:${KEY_PASS}" \
+            --out "$OUT" "${RUNNER_TEMP}/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$OUT"
+
+      - name: Save CI keystore
+        if: steps.sign.outputs.keystore-generated == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.onetype-ci-keystore
+          key: onetype-ci-keystore-v1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OneType-android
+          path: dist-android/*.apk
+          if-no-files-found: error
+          retention-days: 30
