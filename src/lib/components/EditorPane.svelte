@@ -6,6 +6,8 @@
   import { EditorSelection } from "@codemirror/state";
   import { EditorView } from "@codemirror/view";
   import { jump } from "../stores/jump.svelte";
+  import { currentFolder, followWikilink } from "../linkFlow";
+  import { noteRel, wikilinkText } from "../links";
   import { t, type MessageKey } from "../i18n/i18n.svelte";
   import { animateIn } from "../motion";
   import { settings } from "../stores/settings.svelte";
@@ -59,6 +61,20 @@
           workspace.content,
           { kind, dark: themeState.dark, lineNumbers: settings.lineNumbers, phrases },
           {
+            links: {
+              options: () => {
+                const from = currentFolder();
+                const activePath = workspace.active?.path;
+                return workspace.notes
+                  .filter((note) => note.path !== activePath)
+                  .map((note) => ({
+                    label: note.name.replace(/\.(md|txt)$/i, ""),
+                    detail: note.folder ? noteRel(note) : note.name,
+                    insert: wikilinkText(note, from, workspace.notes),
+                  }));
+              },
+              follow: (target, heading) => void followWikilink(target, heading),
+            },
             onChange: (text) => workspace.update(text),
             onCursor: (l, c) => {
               line = l;

@@ -7,11 +7,25 @@ import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { joinPath } from "../api/notes";
 import { t } from "../i18n/i18n.svelte";
+import { splitWikilink } from "../links";
 
 export interface RenderOptions {
   tasks?: boolean;
   eagerImages?: boolean;
   remoteImages?: boolean;
+  linkExists?: (target: string) => boolean;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch);
+}
+
+interface WikilinkToken {
+  type: "wikilink";
+  raw: string;
+  target: string;
+  heading: string;
+  label: string;
 }
 
 const marked = new Marked({
@@ -22,7 +36,46 @@ const marked = new Marked({
       return `<input ${checked ? 'checked="" ' : ""}disabled="" type="checkbox" data-task=""> `;
     },
   },
+  extensions: [
+    {
+      name: "wikilink",
+      level: "inline",
+      start(src: string) {
+        const index = src.indexOf("[[");
+        return index < 0 ? undefined : index;
+      },
+      tokenizer(src: string) {
+        const match = /^\[\[([^[\]\n]+?)\]\]/.exec(src);
+        if (!match) return undefined;
+        const parts = splitWikilink(match[1]);
+        if (!parts.target) return undefined;
+        return { type: "wikilink", raw: match[0], ...parts };
+      },
+      renderer(token) {
+        const { target, heading, label } = token as unknown as WikilinkToken;
+        const text = label || (heading ? `${target} › ${heading}` : target);
+        return `<a href="#" class="ot-wikilink" data-wikilink="${escapeHtml(target)}" data-heading="${escapeHtml(heading)}">${escapeHtml(text)}</a>`;
+      },
+    },
+  ],
 });
+
+function finishWikilinks(root: ParentNode, options: RenderOptions): void {
+  root.querySelectorAll<HTMLAnchorElement>("a[data-wikilink]").forEach((anchor) => {
+    const target = anchor.dataset.wikilink ?? "";
+    if (!options.linkExists) {
+      const span = document.createElement("span");
+      span.className = "ot-wikilink";
+      span.textContent = anchor.textContent;
+      anchor.replaceWith(span);
+      return;
+    }
+    if (!options.linkExists(target)) {
+      anchor.classList.add("ot-wikilink-missing");
+      anchor.title = t("links.missingTitle", { name: target });
+    }
+  });
+}
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 export function slugify(text: string): string {
@@ -166,6 +219,7 @@ export async function renderMarkdown(
       FORBID_ATTR: ["style"],
     }) ?? document.createDocumentFragment();
   assignHeadingIds(fragment);
+  finishWikilinks(fragment, options);
   resolveImages(fragment, dir, options);
   hardenInputs(fragment);
   if (options.tasks) enableTasks(fragment, source);

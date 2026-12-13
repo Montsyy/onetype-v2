@@ -1,6 +1,8 @@
 <script lang="ts">
   import { activeEditor, registerPreview } from "../editor/active";
-  import { classifyLink, renderMarkdown } from "../editor/preview";
+  import { classifyLink, renderMarkdown, slugify } from "../editor/preview";
+  import { followWikilink, wikilinkExists } from "../linkFlow";
+  import { jump } from "../stores/jump.svelte";
   import { t } from "../i18n/i18n.svelte";
   import { animateIn } from "../motion";
   import { toasts } from "../stores/toast.svelte";
@@ -21,12 +23,13 @@
     const text = source;
     const dir = workspace.imageBase;
     const version = workspace.docVersion;
+    void workspace.notes;
     void t("preview.noSource");
     const id = ++renderId;
     const timer = setTimeout(
       async () => {
         try {
-          const fragment = await renderMarkdown(text, dir, { tasks: true });
+          const fragment = await renderMarkdown(text, dir, { tasks: true, linkExists: wikilinkExists });
           if (id !== renderId) return;
           const focused = document.activeElement;
           const focusTask =
@@ -44,6 +47,17 @@
           }
           shownVersion = version;
           rendered = true;
+          const path = workspace.active?.path;
+          const heading = path ? jump.takeAnchor(path) : null;
+          if (heading) {
+            const id = slugify(heading);
+            const target =
+              article.querySelector(`[id="${CSS.escape(id)}"]`) ??
+              Array.from(article.querySelectorAll("h1, h2, h3, h4, h5, h6")).find(
+                (item) => item.textContent?.trim().toLowerCase() === heading.trim().toLowerCase(),
+              );
+            target?.scrollIntoView({ block: "start" });
+          }
         } catch (error) {
           if (id === renderId) toasts.show(t("preview.failed", { error: String(error) }), "error");
         }
@@ -85,6 +99,10 @@
       const anchor = element.closest("a");
       if (!anchor) return;
       event.preventDefault();
+      if (anchor.dataset.wikilink !== undefined) {
+        await followWikilink(anchor.dataset.wikilink, anchor.dataset.heading ?? "");
+        return;
+      }
       const href = anchor.getAttribute("href") ?? "";
       const target = classifyLink(href);
       if (target.type === "anchor") {

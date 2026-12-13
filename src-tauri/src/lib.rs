@@ -3,6 +3,7 @@ mod history;
 mod i18n;
 mod import;
 mod library;
+mod links;
 mod open;
 mod relocate;
 mod search;
@@ -66,7 +67,8 @@ pub fn run() {
             history::history_read,
             history::history_compare,
             history::history_rename,
-            search::notes_search
+            search::notes_search,
+            links::links_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

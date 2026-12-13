@@ -406,4 +406,10 @@ export const en: Messages = {
   "search.countMore": "{count}+ notes",
   "search.moreInNote": "{count} more {count:match|matches}",
   "search.searching": "Searching inside notes…",
+  "links.missingTitle": "Note \"{name}\" does not exist yet. Click to create it.",
+  "links.createTitle": "Create a new note?",
+  "links.createMessage": "Note \"{name}\" does not exist yet. Create it in {folder}?",
+  "links.create": "Create note",
+  "links.created": "Note \"{name}\" created.",
+  "links.updated": "Updated {links} {links:link|links} in {files} {files:note|notes}.",
 };

@@ -407,6 +407,12 @@ export const id = {
   "search.countMore": "{count}+ catatan",
   "search.moreInNote": "{count} kecocokan lain",
   "search.searching": "Mencari di dalam catatan…",
+  "links.missingTitle": "Catatan \"{name}\" belum ada. Klik untuk membuatnya.",
+  "links.createTitle": "Buat catatan baru?",
+  "links.createMessage": "Catatan \"{name}\" belum ada. Buat di {folder}?",
+  "links.create": "Buat catatan",
+  "links.created": "Catatan \"{name}\" dibuat.",
+  "links.updated": "{links} tautan diperbarui di {files} catatan.",
 };
 
 export type Messages = typeof id;

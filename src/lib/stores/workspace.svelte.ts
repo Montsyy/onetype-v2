@@ -26,6 +26,7 @@ import { errorMessage, UserError } from "../errors";
 import { t } from "../i18n/i18n.svelte";
 import { applyMove, checkMove, type MoveConflict, type MoveOutcome } from "../api/relocate";
 import { captureHistory, renameHistory } from "../api/history";
+import { updateLinks } from "../api/links";
 import { moveToTrash, restoreTrash, type RestoredItem, type TrashItem } from "../api/trash";
 import type { Resolution } from "../api/transfer";
 import { settings } from "./settings.svelte";
@@ -350,6 +351,33 @@ class Workspace {
     }
   }
 
+  async #updateLinks(changes: { from: string; to: string }[]): Promise<void> {
+    const moved = changes.filter((change) => change.from !== change.to);
+    if (moved.length === 0) return;
+    const active = this.active;
+    const saved = active && !active.external ? await this.flush() : true;
+    const skip = !saved && active ? active.path : null;
+    let result;
+    try {
+      result = await updateLinks(moved, skip);
+    } catch (error) {
+      toasts.show(errorMessage(error), "error");
+      return;
+    }
+    if (result.links === 0) return;
+    const current = this.active;
+    if (current && !current.external && !this.dirty && result.files.includes(current.path)) {
+      this.content = await readNote(current.path);
+      const info = await noteInfo(current.path).catch(() => null);
+      if (info) {
+        this.active = { ...current, ...info };
+        this.#knownModified = info.modified;
+      }
+      this.docVersion++;
+    }
+    toasts.show(t("links.updated", { links: result.links, files: result.files.length }), "success", 5000);
+  }
+
   async #relocate(oldPath: string, newPath: string, oldRel: string, newRel: string): Promise<void> {
     await renameHistory([{ from: oldPath, to: newPath }]).catch(() => undefined);
     if (this.active && isInside(this.active.path, oldPath)) {
@@ -361,6 +389,7 @@ class Workspace {
     const remap = (rel: string) => (isRelInside(rel, oldRel) ? newRel + rel.slice(oldRel.length) : rel);
     await settings.update("expandedFolders", settings.expandedFolders.map(remap));
     this.currentFolder = remap(this.currentFolder);
+    await this.#updateLinks([{ from: oldPath, to: newPath }]);
     await this.refresh();
   }
 
@@ -433,6 +462,7 @@ class Workspace {
 
   async #afterMove(outcome: MoveOutcome): Promise<void> {
     await renameHistory(outcome.moved).catch(() => undefined);
+    const linkChanges = outcome.moved;
     const remap = (path: string): string | null => {
       for (const change of outcome.moved) {
         if (path === change.from) return change.to;
@@ -451,6 +481,7 @@ class Workspace {
         replacedActive = true;
       }
     }
+    await this.#updateLinks(linkChanges);
     await this.refresh();
     const current = this.active;
     if (!current) return;
@@ -479,6 +510,7 @@ class Workspace {
       this.active = moved;
       await settings.update("lastOpenedFile", moved.path);
     }
+    await this.#updateLinks([{ from: note.path, to: moved.path }]);
     await this.reveal(target);
     return moved;
   }
@@ -494,6 +526,7 @@ class Workspace {
       this.#knownModified = renamed.modified;
       await settings.update("lastOpenedFile", renamed.path);
     }
+    await this.#updateLinks([{ from: note.path, to: renamed.path }]);
     return renamed;
   }
 

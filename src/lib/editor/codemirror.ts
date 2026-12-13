@@ -1,3 +1,4 @@
+import { autocompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
@@ -5,6 +6,7 @@ import { languages } from "@codemirror/language-data";
 import { getSearchQuery, highlightSelectionMatches, search, searchKeymap, setSearchQuery } from "@codemirror/search";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import {
+  Decoration,
   drawSelection,
   dropCursor,
   EditorView,
@@ -12,7 +14,11 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  MatchDecorator,
   placeholder,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { untrack } from "svelte";
@@ -33,7 +39,19 @@ export interface EditorConfig {
   phrases: EditorPhrases;
 }
 
+export interface LinkOption {
+  label: string;
+  detail: string;
+  insert: string;
+}
+
+export interface EditorLinks {
+  options: () => LinkOption[];
+  follow: (target: string, heading: string) => void;
+}
+
 export interface EditorCallbacks {
+  links?: EditorLinks;
   onChange: (text: string) => void;
   onCursor?: (line: number, column: number) => void;
   onScroll?: (ratio: number) => void;
@@ -104,14 +122,100 @@ const baseTheme = EditorView.theme({
     fontSize: "14px",
   },
   ".cm-panels-top": { borderBottom: "1px solid var(--ot-border)" },
+  ".cm-wikilink": { color: "var(--ot-link)", textDecoration: "underline dotted", textUnderlineOffset: "3px" },
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    backgroundColor: "var(--ot-panel)",
+    color: "var(--ot-fg)",
+    border: "1px solid var(--ot-border)",
+    borderRadius: "8px",
+    overflow: "hidden",
+    fontFamily: "var(--font-sans)",
+    fontSize: "14px",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "4px 10px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    backgroundColor: "var(--ot-selection)",
+    color: "var(--ot-fg)",
+  },
+  ".cm-completionDetail": { color: "var(--ot-muted)", fontStyle: "normal", marginLeft: "0.75em" },
   ".cm-panels-bottom": { borderTop: "1px solid var(--ot-border)" },
 });
 
-function languageFor(kind: NoteKind): Extension {
+const WIKILINK = /\[\[([^[\]\n]+?)\]\]/g;
+
+const wikilinkMarks = new MatchDecorator({
+  regexp: WIKILINK,
+  decoration: Decoration.mark({ class: "cm-wikilink" }),
+});
+
+const wikilinkHighlight = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = wikilinkMarks.createDeco(view);
+    }
+    update(update: ViewUpdate) {
+      this.decorations = wikilinkMarks.updateDeco(update, this.decorations);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+function wikilinkAt(view: EditorView, pos: number): { target: string; heading: string } | null {
+  const line = view.state.doc.lineAt(pos);
+  const offset = pos - line.from;
+  for (const match of line.text.matchAll(WIKILINK)) {
+    const start = match.index ?? 0;
+    if (offset < start || offset > start + match[0].length) continue;
+    const inner = match[1].split("|")[0];
+    const hash = inner.indexOf("#");
+    const target = (hash >= 0 ? inner.slice(0, hash) : inner).trim();
+    if (!target) return null;
+    return { target, heading: hash >= 0 ? inner.slice(hash + 1).trim() : "" };
+  }
+  return null;
+}
+
+function wikilinkSupport(links: EditorLinks): Extension {
+  const source = (context: CompletionContext): CompletionResult | null => {
+    const match = context.matchBefore(/\[\[[^[\]|#\n]*$/);
+    if (!match) return null;
+    const closed = context.state.sliceDoc(context.pos, context.pos + 2) === "]]";
+    return {
+      from: match.from + 2,
+      options: links.options().map((option) => ({
+        label: option.label,
+        detail: option.detail,
+        type: "text",
+        apply: closed ? option.insert : `${option.insert}]]`,
+      })),
+      validFor: /^[^[\]|#\n]*$/,
+    };
+  };
+  return [
+    wikilinkHighlight,
+    autocompletion({ override: [source], icons: false }),
+    EditorView.domEventHandlers({
+      mousedown(event, view) {
+        if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return false;
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+        if (pos === null) return false;
+        const link = wikilinkAt(view, pos);
+        if (!link) return false;
+        event.preventDefault();
+        links.follow(link.target, link.heading);
+        return true;
+      },
+    }),
+  ];
+}
+
+function languageFor(kind: NoteKind, links?: EditorLinks): Extension {
   if (kind !== "md") return [];
   return [
     markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
     Prec.high(keymap.of(formatKeymap)),
+    links ? wikilinkSupport(links) : [],
   ];
 }
 
@@ -195,7 +299,7 @@ export class NoteEditor {
         ]),
         syntaxHighlighting(highlight),
         baseTheme,
-        this.#language.of(languageFor(kind)),
+        this.#language.of(languageFor(kind, this.#callbacks.links)),
         this.#gutter.of(gutterFor(numbers)),
         this.#mode.of(modeFor(dark)),
         EditorView.updateListener.of((update) => {
@@ -229,7 +333,7 @@ export class NoteEditor {
   setKind(kind: NoteKind): void {
     if (this.#config.kind === kind) return;
     this.#config.kind = kind;
-    this.view.dispatch({ effects: this.#language.reconfigure(languageFor(kind)) });
+    this.view.dispatch({ effects: this.#language.reconfigure(languageFor(kind, this.#callbacks.links)) });
   }
 
   setDark(dark: boolean): void {
