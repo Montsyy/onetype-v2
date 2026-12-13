@@ -19,7 +19,7 @@
 
   $effect(() => {
     const text = source;
-    const dir = workspace.dir?.path ?? null;
+    const dir = workspace.imageBase;
     const version = workspace.docVersion;
     void t("preview.noSource");
     const id = ++renderId;

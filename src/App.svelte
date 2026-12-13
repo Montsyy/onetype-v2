@@ -9,11 +9,13 @@
     type NoteEntry,
     type NoteKind,
   } from "./lib/api/notes";
+  import { onOpenFiles } from "./lib/api/open";
   import { openEditorSearch } from "./lib/editor/search.svelte";
   import { errorMessage } from "./lib/errors";
   import { exportHtml, printNote } from "./lib/export";
   import { initLanguage, syncBackendLocale, t } from "./lib/i18n/i18n.svelte";
   import { drawer, fade, scale } from "./lib/motion";
+  import { processOpenRequests, startOpenWith } from "./lib/openWith";
   import { isAndroid, onAndroidEvent } from "./lib/platform";
   import { importer } from "./lib/stores/importer.svelte";
   import { FONT_SIZE_MAX, FONT_SIZE_MIN, settings, type ViewMode } from "./lib/stores/settings.svelte";
@@ -145,7 +147,7 @@
     if (!note || exporting) return;
     exporting = true;
     try {
-      await printNote(note, workspace.content, workspace.dir?.path ?? null);
+      await printNote(note, workspace.content, workspace.imageBase);
     } catch (error) {
       toasts.show(t("note.printFailed", { error: errorMessage(error) }), "error");
     } finally {
@@ -158,7 +160,7 @@
     if (!note || exporting) return;
     exporting = true;
     try {
-      const saved = await exportHtml(note, workspace.content, workspace.dir?.path ?? null, settings.language);
+      const saved = await exportHtml(note, workspace.content, workspace.imageBase, settings.language);
       if (saved) toasts.show(t("note.exported", { name: saved }), "success", 5000);
     } catch (error) {
       toasts.show(t("note.exportFailed", { error: errorMessage(error) }), "error");
@@ -244,6 +246,13 @@
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", refreshSoon);
     const offResume = onAndroidEvent("onetype:resume", () => void importer.run());
+    const offOpenRequest = onAndroidEvent("onetype:open-request", processOpenRequests);
+    let unlistenOpen: (() => void) | undefined;
+    if (!isAndroid) {
+      onOpenFiles(processOpenRequests)
+        .then((unlisten) => (unlistenOpen = unlisten))
+        .catch(() => undefined);
+    }
 
     let unlistenClose: (() => void) | undefined;
     if (!isAndroid) {
@@ -275,6 +284,7 @@
         sidebarOpen = wide || !workspace.active;
         booting = false;
       }
+      startOpenWith(onNoteOpened);
       void importer.run();
     })();
 
@@ -286,6 +296,8 @@
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", refreshSoon);
       offResume();
+      offOpenRequest();
+      unlistenOpen?.();
       unlistenClose?.();
     };
   });
@@ -307,6 +319,7 @@
         showSetup = false;
         setupError = null;
         sidebarOpen = wide || !workspace.active;
+        processOpenRequests();
         void importer.run();
       }}
       oncancel={workspace.dir ? () => (showSetup = false) : undefined}
@@ -334,6 +347,15 @@
               >
                 {workspace.active.kind}
               </span>
+              {#if workspace.active.external}
+                <span
+                  class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 uppercase dark:bg-amber-950 dark:text-amber-300"
+                  title={t("app.externalHint", { path: workspace.active.path })}
+                  data-testid="external-badge"
+                >
+                  {t("app.external")}
+                </span>
+              {/if}
             </span>
           {/key}
         {:else}

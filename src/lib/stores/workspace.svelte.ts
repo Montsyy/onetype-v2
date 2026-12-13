@@ -3,21 +3,26 @@ import {
   createNote,
   deleteFolder,
   deleteNote,
+  fileName,
   isInside,
   isRelInside,
   joinPath,
   joinRel,
   moveFolder,
   moveNote,
+  noteInfo,
+  parentPath,
   readNote,
   renameFolder,
   renameNote,
   scanStorage,
+  uniqueBaseName,
   writeNote,
   type FolderEntry,
   type NoteEntry,
   type NoteKind,
 } from "../api/notes";
+import type { OpenedFile } from "../api/open";
 import { activateStorage, type StorageDir } from "../api/storage";
 import { errorMessage, UserError } from "../errors";
 import { t } from "../i18n/i18n.svelte";
@@ -107,6 +112,8 @@ class Workspace {
 
   expanded = $derived(new Set(settings.expandedFolders));
 
+  imageBase = $derived(this.active?.external ? parentPath(this.active.path) : (this.dir?.path ?? null));
+
   #debounce: ReturnType<typeof setTimeout> | null = null;
   #maxWait: ReturnType<typeof setTimeout> | null = null;
   #queue: Promise<unknown> = Promise.resolve();
@@ -155,6 +162,10 @@ class Workspace {
   async #syncActive(list: NoteEntry[]): Promise<void> {
     const active = this.active;
     if (!active || this.dirty) return;
+    if (active.external) {
+      await this.#syncExternal(active);
+      return;
+    }
     const current = list.find((note) => note.path === active.path);
     if (!current) {
       this.#closeActive();
@@ -170,7 +181,27 @@ class Workspace {
     }
   }
 
-  async open(note: NoteEntry): Promise<boolean> {
+  async #syncExternal(active: NoteEntry): Promise<void> {
+    let info: { size: number; modified: number };
+    try {
+      info = await noteInfo(active.path);
+    } catch {
+      if (this.active?.path !== active.path || this.dirty) return;
+      this.#closeActive();
+      toasts.show(t("ws.missing", { name: active.name }));
+      return;
+    }
+    if (this.active?.path !== active.path || this.dirty || info.modified <= this.#knownModified + 1) return;
+    const text = await readNote(active.path);
+    if (this.active?.path !== active.path || this.dirty) return;
+    this.content = text;
+    this.active = { ...active, ...info };
+    this.#knownModified = info.modified;
+    this.docVersion++;
+    toasts.show(t("ws.reloaded", { name: active.name }));
+  }
+
+  async #load(note: NoteEntry): Promise<boolean> {
     if (this.active?.path === note.path) return true;
     if (!(await this.flush())) {
       toasts.show(t("ws.openBlocked"), "error");
@@ -185,8 +216,6 @@ class Workspace {
       this.saveError = null;
       this.#knownModified = note.modified;
       this.docVersion++;
-      this.currentFolder = note.folder;
-      await settings.update("lastOpenedFile", note.path);
       return true;
     } catch (error) {
       toasts.show(errorMessage(error), "error");
@@ -194,10 +223,45 @@ class Workspace {
     }
   }
 
+  async open(note: NoteEntry): Promise<boolean> {
+    if (this.active?.path === note.path) return true;
+    if (!(await this.#load(note))) return false;
+    this.currentFolder = note.folder;
+    await settings.update("lastOpenedFile", note.path);
+    return true;
+  }
+
+  openExternal(file: OpenedFile): Promise<boolean> {
+    return this.#load({ ...file, folder: "", external: true });
+  }
+
+  async importText(base: string, kind: NoteKind, text: string): Promise<{ note: NoteEntry; created: boolean }> {
+    if (!this.dir) throw new UserError(t("ws.noStorage"));
+    const wanted = fileName(base, kind).toLowerCase();
+    const existing = (this.noteChildren.get("") ?? []).find((note) => note.name.toLowerCase() === wanted);
+    if (existing && (await readNote(existing.path).catch(() => null)) === text) {
+      return { note: existing, created: false };
+    }
+    const taken = new Set(this.namesIn(""));
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const unique = uniqueBaseName(base, kind, taken);
+      try {
+        const note = await createNote(this.dir.path, "", unique, kind, text);
+        this.notes = [...this.notes.filter((item) => item.path !== note.path), note];
+        return { note, created: true };
+      } catch (error) {
+        if (!(error instanceof UserError) || error.kind !== "exists") throw error;
+        taken.add(fileName(unique, kind));
+      }
+    }
+    throw new UserError(t("notes.fileExists", { name: fileName(base, kind) }), "exists");
+  }
+
   async close(): Promise<void> {
     if (!(await this.flush())) return;
+    const external = this.active?.external;
     this.#closeActive();
-    await settings.update("lastOpenedFile", null);
+    if (!external) await settings.update("lastOpenedFile", null);
   }
 
   update(text: string): void {
@@ -389,9 +453,11 @@ class Workspace {
       const info = await writeNote(note.path, snapshot);
       const saved = { ...note, ...info };
       this.#knownModified = info.modified;
-      this.notes = this.notes.some((item) => item.path === note.path)
-        ? this.notes.map((item) => (item.path === note.path ? saved : item))
-        : [...this.notes, saved];
+      if (!note.external) {
+        this.notes = this.notes.some((item) => item.path === note.path)
+          ? this.notes.map((item) => (item.path === note.path ? saved : item))
+          : [...this.notes, saved];
+      }
       if (this.active?.path !== note.path) return true;
       this.active = saved;
       this.saveError = null;

@@ -10,6 +10,16 @@ export interface AndroidBridge {
   openAppSettings(): void;
   haptic?(): void;
   printPage?(title: string): void;
+  takeOpenRequests?(): string;
+}
+
+export interface AndroidOpenRequest {
+  name?: string;
+  mime?: string;
+  path?: string;
+  text?: string;
+  shared?: boolean;
+  error?: "tooLarge" | "unreadable" | "binary";
 }
 
 declare global {
@@ -45,4 +55,15 @@ export function pickAndroidFolder(): Promise<string | null> {
 export function hasAllFilesAccess(): boolean {
   const bridge = androidBridge();
   return bridge ? bridge.hasAllFilesAccess() : true;
+}
+
+export function takeAndroidOpenRequests(): AndroidOpenRequest[] {
+  const raw = androidBridge()?.takeOpenRequests?.();
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AndroidOpenRequest[]) : [];
+  } catch {
+    return [];
+  }
 }

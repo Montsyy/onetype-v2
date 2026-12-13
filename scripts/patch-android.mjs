@@ -83,6 +83,41 @@ if (!manifest.includes("android:requestLegacyExternalStorage")) {
   changes.push("requestLegacyExternalStorage");
 }
 
+const openStart = "<!-- onetype-open-with:start -->";
+const openEnd = "<!-- onetype-open-with:end -->";
+const textTypes = ["text/markdown", "text/x-markdown", "text/plain"].map((type) => `android:mimeType="${type}"`);
+const schemes = ['android:scheme="content"', 'android:scheme="file"'];
+const pathPatterns = ["md", "MD", "markdown"].flatMap((ext) =>
+  [0, 1, 2, 3].map((dots) => `android:pathPattern=".*${"\\\\..*".repeat(dots)}\\\\.${ext}"`),
+);
+const indent = "            ";
+const intentFilter = (actions, data) =>
+  [
+    `${indent}<intent-filter>`,
+    ...actions.map((action) => `${indent}    <action android:name="android.intent.action.${action}" />`),
+    `${indent}    <category android:name="android.intent.category.DEFAULT" />`,
+    ...data.map((attributes) => `${indent}    <data ${attributes} />`),
+    `${indent}</intent-filter>`,
+  ].join("\n");
+const openWith = [
+  `${indent}${openStart}`,
+  intentFilter(["VIEW", "EDIT"], [...schemes, ...textTypes]),
+  intentFilter(["VIEW", "EDIT"], [...schemes, 'android:host="*"', 'android:mimeType="*/*"', ...pathPatterns]),
+  intentFilter(["SEND", "SEND_MULTIPLE"], textTypes),
+  `${indent}${openEnd}`,
+].join("\n");
+const openBlock = new RegExp(`[ \\t]*${openStart}[\\s\\S]*?${openEnd}`);
+const mainActivity = /(<activity\b[^>]*android:name="\.MainActivity"[^>]*>[\s\S]*?)(\n[ \t]*<\/activity>)/;
+if (openBlock.test(manifest)) {
+  manifest = manifest.replace(openBlock, () => openWith);
+} else if (mainActivity.test(manifest)) {
+  manifest = manifest.replace(mainActivity, (_, head, tail) => `${head}\n${openWith}${tail}`);
+} else {
+  console.error("[patch-android] Elemen MainActivity tidak ditemukan di AndroidManifest.xml.");
+  process.exit(1);
+}
+changes.push("open-with intent filters");
+
 writeFileSync(manifestPath, manifest);
 
 function findFile(dir, name) {

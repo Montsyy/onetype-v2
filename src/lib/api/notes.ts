@@ -12,6 +12,7 @@ export interface NoteEntry {
   size: number;
   modified: number;
   folder: string;
+  external?: boolean;
 }
 
 export interface FolderEntry {

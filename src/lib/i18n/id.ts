@@ -13,6 +13,8 @@ export const id = {
   "common.save": "Simpan",
 
   "app.closeFile": "Tutup file",
+  "app.external": "Eksternal",
+  "app.externalHint": "File di luar folder penyimpanan: {path}",
   "app.closeList": "Tutup daftar file",
   "app.emptyHint": "Pilih file dari daftar atau buat file baru.",
   "app.hideList": "Sembunyikan daftar file",
@@ -35,6 +37,14 @@ export const id = {
   "view.backToEditor": "Kembali ke editor",
   "view.editorRegion": "Editor",
   "view.previewRegion": "Preview",
+  "open.imported": "Disalin ke folder OneType: {name}",
+  "open.importedMany": "{count} file disalin ke folder OneType",
+  "open.tooLarge": "\"{name}\" terlalu besar untuk dibuka (maksimal 10 MB).",
+  "open.unreadable": "\"{name}\" tidak bisa dibaca.",
+  "open.binary": "\"{name}\" bukan file teks.",
+  "open.failed": "Gagal membuka \"{name}\": {error}",
+  "open.sharedName": "Catatan dibagikan",
+  "open.unnamed": "File tanpa nama",
 
   "outline.title": "Daftar isi",
   "outline.empty": "Belum ada judul. Baris yang diawali # akan muncul di sini.",
