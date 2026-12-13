@@ -2,6 +2,7 @@ mod error;
 mod i18n;
 mod import;
 mod open;
+mod relocate;
 mod storage;
 mod transfer;
 
@@ -48,7 +49,9 @@ pub fn run() {
             transfer::transfer_receive,
             transfer::transfer_cancel_receive,
             transfer::transfer_resolve,
-            transfer::transfer_discard_pending
+            transfer::transfer_discard_pending,
+            relocate::move_check,
+            relocate::move_apply
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

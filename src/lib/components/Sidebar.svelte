@@ -8,6 +8,7 @@
   import { isRelInside } from "../api/notes";
   import { errorMessage } from "../errors";
   import { formatModified, formatSize } from "../format";
+  import { moveItem } from "../moveFlow";
   import { t } from "../i18n/i18n.svelte";
   import { fade, pop, slide } from "../motion";
   import { settings } from "../stores/settings.svelte";
@@ -74,9 +75,7 @@
 
   async function dropTo(item: DragItem, target: string) {
     try {
-      if (item.kind === "note") await workspace.moveNote(item.note, target);
-      else await workspace.moveFolder(item.folder, target);
-      toasts.show(t("move.done", { name: dragName(item), folder: workspace.folderLabel(target) }), "success");
+      await moveItem(item, target);
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     }

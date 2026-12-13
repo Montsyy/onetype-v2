@@ -365,7 +365,12 @@
         </div>
       {:else if phase === "conflicts" && result}
         <div in:fade={{ duration: 160 }}>
-          <ConflictReview conflicts={result.conflicts} sender={result.sender} baseFolder={folder} bind:choices />
+          <ConflictReview
+            mode="receive"
+            items={result.conflicts.map((item) => ({ ...item, location: [folder, item.folder].filter(Boolean).join("/") }))}
+            sender={result.sender}
+            bind:choices
+          />
         </div>
       {:else if phase === "done" && result}
         <div class="space-y-3" in:fade={{ duration: 160 }}>

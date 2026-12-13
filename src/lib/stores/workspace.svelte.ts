@@ -26,6 +26,8 @@ import type { OpenedFile } from "../api/open";
 import { activateStorage, type StorageDir } from "../api/storage";
 import { errorMessage, UserError } from "../errors";
 import { t } from "../i18n/i18n.svelte";
+import { applyMove, checkMove, type MoveConflict, type MoveOutcome } from "../api/relocate";
+import type { Resolution } from "../api/transfer";
 import { settings } from "./settings.svelte";
 import { toasts } from "./toast.svelte";
 
@@ -400,6 +402,63 @@ class Workspace {
     );
     if (isRelInside(this.currentFolder, folder.rel)) this.currentFolder = folder.parent;
     await this.refresh();
+  }
+
+  async mergeMove(
+    source: string,
+    target: string,
+    ask: (conflicts: MoveConflict[]) => Promise<Record<number, Resolution> | null>,
+  ): Promise<MoveOutcome | null> {
+    if (!(await this.flush())) throw new UserError(t("ws.saveBeforeMove"));
+    const targetDir = this.folderPath(target);
+    const plan = await checkMove(source, targetDir);
+    let choices: { rel: string; action: Resolution }[] = [];
+    if (plan.conflicts.length > 0) {
+      const picked = await ask(plan.conflicts);
+      if (!picked) return null;
+      choices = plan.conflicts.map((conflict) => ({ rel: conflict.rel, action: picked[conflict.id] ?? "skip" }));
+    }
+    if (!(await this.flush())) throw new UserError(t("ws.saveBeforeMove"));
+    const outcome = await applyMove(source, targetDir, choices);
+    await this.#afterMove(outcome);
+    if (target) await this.setExpanded(target, true);
+    return outcome;
+  }
+
+  async #afterMove(outcome: MoveOutcome): Promise<void> {
+    const remap = (path: string): string | null => {
+      for (const change of outcome.moved) {
+        if (path === change.from) return change.to;
+        if (isInside(path, change.from)) return change.to + path.slice(change.from.length);
+      }
+      return null;
+    };
+    const active = this.active;
+    let replacedActive = false;
+    if (active) {
+      const next = remap(active.path);
+      if (next) {
+        this.active = { ...active, path: next };
+        await settings.update("lastOpenedFile", next);
+      } else if (outcome.replaced.includes(active.path)) {
+        replacedActive = true;
+      }
+    }
+    await this.refresh();
+    const current = this.active;
+    if (!current) return;
+    const fresh = this.notes.find((note) => note.path === current.path);
+    if (!fresh) return;
+    this.active = fresh;
+    this.#knownModified = fresh.modified;
+    if (replacedActive && !this.dirty) {
+      const text = await readNote(fresh.path);
+      if (text !== this.content) {
+        this.content = text;
+        this.docVersion++;
+        toasts.show(t("ws.reloaded", { name: fresh.name }));
+      }
+    }
   }
 
   async moveNote(note: NoteEntry, target: string): Promise<NoteEntry> {

@@ -2,7 +2,7 @@
   import type { DiffChanges, DiffKind } from "../api/transfer";
   import { t } from "../i18n/i18n.svelte";
 
-  let { changes, sender }: { changes: DiffChanges; sender: string } = $props();
+  let { changes, mineLabel, theirsLabel }: { changes: DiffChanges; mineLabel: string; theirsLabel: string } = $props();
 
   const rowClass: Record<DiffKind, string> = {
     same: "text-zinc-600 dark:text-zinc-400",
@@ -20,8 +20,8 @@
 
 <div class="space-y-1.5" data-testid="diff-view">
   <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-500">
-    <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-red-200 dark:bg-red-800"></span>{t("conflict.legendMine")}</span>
-    <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-200 dark:bg-emerald-800"></span>{t("conflict.legendIncoming", { sender })}</span>
+    <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-red-200 dark:bg-red-800"></span>{mineLabel}</span>
+    <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-200 dark:bg-emerald-800"></span>{theirsLabel}</span>
   </div>
   {#if empty}
     <p class="rounded-md bg-zinc-100 px-2.5 py-2 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
