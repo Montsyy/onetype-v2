@@ -115,7 +115,8 @@ class Workspace {
 
   expanded = $derived(new Set(settings.expandedFolders));
 
-  imageBase = $derived(this.active?.external ? parentPath(this.active.path) : (this.dir?.path ?? null));
+  imageBase = $derived(this.active ? parentPath(this.active.path) : (this.dir?.path ?? null));
+  imageRoot = $derived(this.active && !this.active.external ? (this.dir?.path ?? null) : null);
 
   #debounce: ReturnType<typeof setTimeout> | null = null;
   #maxWait: ReturnType<typeof setTimeout> | null = null;

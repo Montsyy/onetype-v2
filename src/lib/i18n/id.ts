@@ -413,6 +413,12 @@ export const id = {
   "links.create": "Buat catatan",
   "links.created": "Catatan \"{name}\" dibuat.",
   "links.updated": "{links} tautan diperbarui di {files} catatan.",
+  "toolbar.image": "Sisipkan gambar",
+  "images.needNote": "Buka catatan Markdown di folder penyimpanan untuk menyisipkan gambar.",
+  "images.failed": "Gambar tidak bisa disimpan: {names}",
+  "images.saved": "{count} gambar disimpan ke folder assets.",
+  "images.filter": "Gambar",
+  "images.dropHere": "Lepaskan untuk menyisipkan gambar",
 };
 
 export type Messages = typeof id;

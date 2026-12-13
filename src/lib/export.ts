@@ -74,11 +74,12 @@ async function renderNote(
   content: string,
   dir: string | null,
   remoteImages: boolean,
+  fallbackDir: string | null = null,
 ): Promise<HTMLElement> {
   const article = document.createElement("article");
   if (note.kind === "md") {
     article.className = "ot-preview prose prose-zinc max-w-none";
-    article.append(await renderMarkdown(content, dir, { eagerImages: true, remoteImages }));
+    article.append(await renderMarkdown(content, dir, { eagerImages: true, remoteImages, fallbackDir }));
   } else {
     const pre = document.createElement("pre");
     pre.className = "plain ot-plain";
@@ -94,16 +95,25 @@ async function embedImages(root: HTMLElement): Promise<void> {
     images.map(async (img) => {
       const path = img.dataset.path ?? "";
       const original = img.dataset.src ?? "";
+      const fallback = img.dataset.fallback ?? "";
+      img.removeAttribute("data-fallback");
       img.removeAttribute("data-path");
       img.removeAttribute("data-src");
       img.removeAttribute("loading");
       const type = IMAGE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""];
-      try {
-        if (!type) throw new Error(path);
-        img.src = `data:${type};base64,${toBase64(await readFile(path))}`;
-      } catch {
+      if (!type) {
         img.setAttribute("src", original);
+        return;
       }
+      for (const candidate of fallback ? [path, fallback] : [path]) {
+        try {
+          img.src = `data:${type};base64,${toBase64(await readFile(candidate))}`;
+          return;
+        } catch {
+          continue;
+        }
+      }
+      img.setAttribute("src", original);
     }),
   );
 }
@@ -157,18 +167,24 @@ export async function exportHtml(
   content: string,
   dir: string | null,
   lang: string,
+  fallbackDir: string | null = null,
 ): Promise<string | null> {
   const base = splitName(note.name).base;
   const target = await save({ defaultPath: `${base}.html`, filters: [{ name: "HTML", extensions: ["html"] }] });
   if (!target) return null;
-  const article = await renderNote(note, content, dir, true);
+  const article = await renderNote(note, content, dir, true, fallbackDir);
   await embedImages(article);
   await writeTextFile(target, standaloneHtml(base, article.innerHTML, lang));
   return exportLabel(target, `${base}.html`);
 }
 
-export async function printNote(note: NoteEntry, content: string, dir: string | null): Promise<void> {
-  const article = await renderNote(note, content, dir, false);
+export async function printNote(
+  note: NoteEntry,
+  content: string,
+  dir: string | null,
+  fallbackDir: string | null = null,
+): Promise<void> {
+  const article = await renderNote(note, content, dir, false, fallbackDir);
   let host = document.getElementById("ot-print");
   if (!host) {
     host = document.createElement("div");

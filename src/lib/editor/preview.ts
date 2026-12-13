@@ -14,6 +14,17 @@ export interface RenderOptions {
   eagerImages?: boolean;
   remoteImages?: boolean;
   linkExists?: (target: string) => boolean;
+  fallbackDir?: string | null;
+}
+
+function localPath(dir: string, src: string): string {
+  let relative = src;
+  try {
+    relative = decodeURI(src);
+  } catch {
+    relative = src;
+  }
+  return joinPath(dir, relative.replace(/^\.\//, ""));
 }
 
 function escapeHtml(text: string): string {
@@ -108,16 +119,23 @@ function resolveImages(root: ParentNode, dir: string | null, options: RenderOpti
     const src = img.getAttribute("src") ?? "";
     const label = img.alt || src || t("preview.noSource");
     if (dir && src && !SCHEME.test(src) && !src.startsWith("/") && !src.startsWith("\\")) {
-      let relative = src;
-      try {
-        relative = decodeURI(src);
-      } catch {
-        relative = src;
-      }
-      const path = joinPath(dir, relative.replace(/^\.\//, ""));
-      img.addEventListener("error", () => img.replaceWith(imagePlaceholder(t("preview.imageMissing", { label }))), {
-        once: true,
-      });
+      const path = localPath(dir, src);
+      const fallback = options.fallbackDir ? localPath(options.fallbackDir, src) : null;
+      const missing = () => img.replaceWith(imagePlaceholder(t("preview.imageMissing", { label })));
+      img.addEventListener(
+        "error",
+        () => {
+          if (fallback && fallback !== path) {
+            img.dataset.path = fallback;
+            img.addEventListener("error", missing, { once: true });
+            img.src = convertFileSrc(fallback);
+          } else {
+            missing();
+          }
+        },
+        { once: true },
+      );
+      if (fallback && fallback !== path) img.dataset.fallback = fallback;
       img.dataset.path = path;
       img.dataset.src = src;
       img.src = convertFileSrc(path);

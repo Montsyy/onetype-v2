@@ -22,6 +22,7 @@
   $effect(() => {
     const text = source;
     const dir = workspace.imageBase;
+    const fallbackDir = workspace.imageRoot;
     const version = workspace.docVersion;
     void workspace.notes;
     void t("preview.noSource");
@@ -29,7 +30,7 @@
     const timer = setTimeout(
       async () => {
         try {
-          const fragment = await renderMarkdown(text, dir, { tasks: true, linkExists: wikilinkExists });
+          const fragment = await renderMarkdown(text, dir, { tasks: true, linkExists: wikilinkExists, fallbackDir });
           if (id !== renderId) return;
           const focused = document.activeElement;
           const focusTask =

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { NoteEditor } from "../editor/codemirror";
+  import { insertSnippets, NoteEditor } from "../editor/codemirror";
+  import { getCurrentWebview } from "@tauri-apps/api/webview";
+  import { importImagePaths, pickImages, saveImageFiles } from "../imageFlow";
+  import { isImagePath } from "../api/images";
   import { runFormat, type FormatAction } from "../editor/commands";
   import { registerEditor } from "../editor/active";
   import { EditorSelection } from "@codemirror/state";
@@ -75,6 +78,7 @@
               },
               follow: (target, heading) => void followWikilink(target, heading),
             },
+            images: { save: saveImageFiles },
             onChange: (text) => workspace.update(text),
             onCursor: (l, c) => {
               line = l;
@@ -132,6 +136,67 @@
   function run(action: FormatAction) {
     if (editor) runFormat(editor.view, action);
   }
+
+  let dropActive = $state(false);
+  let inserting = $state(false);
+
+  async function insertImage() {
+    if (!editor || inserting) return;
+    inserting = true;
+    const view = editor.view;
+    const { from, to } = view.state.selection.main;
+    try {
+      const snippets = await pickImages();
+      if (view.dom.isConnected) insertSnippets(view, snippets, from, to);
+    } finally {
+      inserting = false;
+    }
+  }
+
+  $effect(() => {
+    if (!editor || kind !== "md") return;
+    const view = editor.view;
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    const pointAt = (position: { x: number; y: number }) => {
+      const ratio = window.devicePixelRatio || 1;
+      return { x: position.x / ratio, y: position.y / ratio };
+    };
+    try {
+      getCurrentWebview()
+        .onDragDropEvent((event) => {
+          const payload = event.payload;
+          if (payload.type === "enter") {
+            dropActive = payload.paths.some(isImagePath);
+          } else if (payload.type === "leave") {
+            dropActive = false;
+          } else if (payload.type === "drop") {
+            const wanted = dropActive || payload.paths.some(isImagePath);
+            dropActive = false;
+            if (!wanted || !view.dom.isConnected) return;
+            const point = pointAt(payload.position);
+            const inside = view.dom.contains(document.elementFromPoint(point.x, point.y));
+            const pos = inside ? view.posAtCoords(point) : null;
+            const at = pos ?? view.state.selection.main.head;
+            void importImagePaths(payload.paths).then((snippets) => {
+              if (view.dom.isConnected) insertSnippets(view, snippets, at, at);
+            });
+          }
+        })
+        .then((stop) => {
+          if (disposed) stop();
+          else unlisten = stop;
+        })
+        .catch(() => undefined);
+    } catch {
+      return;
+    }
+    return () => {
+      disposed = true;
+      dropActive = false;
+      unlisten?.();
+    };
+  });
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
@@ -155,11 +220,36 @@
           </button>
         {/if}
       {/each}
+      {#if kind === "md"}
+        <button
+          type="button"
+          class="ot-press shrink-0 rounded-md p-2 text-zinc-600 hover:bg-zinc-200 active:bg-zinc-300 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
+          title={t("toolbar.image")}
+          aria-label={t("toolbar.image")}
+          data-testid="insert-image"
+          disabled={inserting}
+          onpointerdown={(event) => event.preventDefault()}
+          onclick={insertImage}
+        >
+          <Icon name="image" class="h-[18px] w-[18px]" />
+        </button>
+      {/if}
     </div>
     <span class="hidden shrink-0 px-2 text-xs text-zinc-500 tabular-nums sm:inline">
       {t("editor.status", { line, column, words, chars: characters })}
     </span>
     <span class="shrink-0 px-1 text-[11px] text-zinc-500 tabular-nums sm:hidden">{t("editor.words", { words })}</span>
   </div>
-  <div bind:this={host} class="min-h-0 flex-1"></div>
+  <div class="relative min-h-0 flex-1">
+    <div bind:this={host} class="h-full"></div>
+    {#if dropActive}
+      <div
+        class="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-sky-400 bg-sky-50/70 text-sm font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+        data-testid="image-drop"
+      >
+        <Icon name="image" class="mr-2 h-5 w-5" />
+        {t("images.dropHere")}
+      </div>
+    {/if}
+  </div>
 </div>

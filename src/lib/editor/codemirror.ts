@@ -50,8 +50,13 @@ export interface EditorLinks {
   follow: (target: string, heading: string) => void;
 }
 
+export interface EditorImages {
+  save: (files: File[]) => Promise<string[]>;
+}
+
 export interface EditorCallbacks {
   links?: EditorLinks;
+  images?: EditorImages;
   onChange: (text: string) => void;
   onCursor?: (line: number, column: number) => void;
   onScroll?: (ratio: number) => void;
@@ -210,12 +215,61 @@ function wikilinkSupport(links: EditorLinks): Extension {
   ];
 }
 
-function languageFor(kind: NoteKind, links?: EditorLinks): Extension {
+export function insertSnippets(view: EditorView, snippets: string[], from?: number, to?: number): void {
+  if (snippets.length === 0) return;
+  const length = view.state.doc.length;
+  const start = Math.min(from ?? view.state.selection.main.from, length);
+  const end = Math.max(start, Math.min(to ?? (from === undefined ? view.state.selection.main.to : start), length));
+  const line = view.state.doc.lineAt(start);
+  const lead = start > line.from && snippets.length > 1 ? "\n" : "";
+  const text = lead + snippets.join("\n");
+  view.dispatch({
+    changes: { from: start, to: end, insert: text },
+    selection: { anchor: start + text.length },
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  view.focus();
+}
+
+function imageFiles(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  return Array.from(data.files).filter((file) => file.type.startsWith("image/"));
+}
+
+function imageSupport(images: EditorImages): Extension {
+  const run = (view: EditorView, files: File[], from: number, to: number) => {
+    void images.save(files).then((snippets) => {
+      if (view.dom.isConnected) insertSnippets(view, snippets, from, to);
+    });
+  };
+  return EditorView.domEventHandlers({
+    paste(event, view) {
+      const files = imageFiles(event.clipboardData);
+      if (files.length === 0) return false;
+      event.preventDefault();
+      const { from, to } = view.state.selection.main;
+      run(view, files, from, to);
+      return true;
+    },
+    drop(event, view) {
+      const files = imageFiles(event.dataTransfer);
+      if (files.length === 0) return false;
+      event.preventDefault();
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
+      run(view, files, pos, pos);
+      return true;
+    },
+  });
+}
+
+function languageFor(kind: NoteKind, links?: EditorLinks, images?: EditorImages): Extension {
   if (kind !== "md") return [];
   return [
     markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
     Prec.high(keymap.of(formatKeymap)),
     links ? wikilinkSupport(links) : [],
+    images ? imageSupport(images) : [],
   ];
 }
 
@@ -299,7 +353,7 @@ export class NoteEditor {
         ]),
         syntaxHighlighting(highlight),
         baseTheme,
-        this.#language.of(languageFor(kind, this.#callbacks.links)),
+        this.#language.of(languageFor(kind, this.#callbacks.links, this.#callbacks.images)),
         this.#gutter.of(gutterFor(numbers)),
         this.#mode.of(modeFor(dark)),
         EditorView.updateListener.of((update) => {
@@ -333,7 +387,7 @@ export class NoteEditor {
   setKind(kind: NoteKind): void {
     if (this.#config.kind === kind) return;
     this.#config.kind = kind;
-    this.view.dispatch({ effects: this.#language.reconfigure(languageFor(kind, this.#callbacks.links)) });
+    this.view.dispatch({ effects: this.#language.reconfigure(languageFor(kind, this.#callbacks.links, this.#callbacks.images)) });
   }
 
   setDark(dark: boolean): void {

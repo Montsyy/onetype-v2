@@ -158,7 +158,7 @@
     if (!note || exporting) return;
     exporting = true;
     try {
-      await printNote(note, workspace.content, workspace.imageBase);
+      await printNote(note, workspace.content, workspace.imageBase, workspace.imageRoot);
     } catch (error) {
       toasts.show(t("note.printFailed", { error: errorMessage(error) }), "error");
     } finally {
@@ -171,7 +171,13 @@
     if (!note || exporting) return;
     exporting = true;
     try {
-      const saved = await exportHtml(note, workspace.content, workspace.imageBase, settings.language);
+      const saved = await exportHtml(
+        note,
+        workspace.content,
+        workspace.imageBase,
+        settings.language,
+        workspace.imageRoot,
+      );
       if (saved) toasts.show(t("note.exported", { name: saved }), "success", 5000);
     } catch (error) {
       toasts.show(t("note.exportFailed", { error: errorMessage(error) }), "error");

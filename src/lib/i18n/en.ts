@@ -412,4 +412,10 @@ export const en: Messages = {
   "links.create": "Create note",
   "links.created": "Note \"{name}\" created.",
   "links.updated": "Updated {links} {links:link|links} in {files} {files:note|notes}.",
+  "toolbar.image": "Insert image",
+  "images.needNote": "Open a Markdown note in the storage folder to insert images.",
+  "images.failed": "Could not save image: {names}",
+  "images.saved": "Saved {count} {count:image|images} to the assets folder.",
+  "images.filter": "Images",
+  "images.dropHere": "Drop to insert the image",
 };
