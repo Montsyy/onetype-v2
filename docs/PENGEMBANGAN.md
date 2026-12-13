@@ -1,6 +1,6 @@
 # OneType: Catatan Pengembangan
 
-Dokumen ini berisi detail teknis untuk pengembang: arsitektur, struktur folder, build, dan perilaku internal. Panduan penggunaan aplikasi ada di [README](../README.md).
+Dokumen ini berisi detail teknis untuk pengembang: arsitektur, struktur folder, build, dan perilaku internal. Panduan penggunaan aplikasi (dalam bahasa Inggris) ada di [README](../README.md).
 
 Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan **Android**, dibangun dengan **Tauri v2** (Rust) + **Svelte 5** + **TypeScript** + **Tailwind CSS v4** + **CodeMirror 6**. Transfer file antar perangkat dilakukan lewat jaringan lokal (Wi-Fi/Hotspot) tanpa internet.
 

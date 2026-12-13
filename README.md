@@ -1,226 +1,229 @@
 # OneType
 
-OneType adalah aplikasi untuk menulis dan mengelola catatan `.md` (Markdown) dan `.txt` di **Windows** dan **Android**. Semuanya berjalan **offline**: tanpa akun, tanpa internet, dan catatan tersimpan sebagai file biasa di folder pilihan Anda sendiri. Catatan bisa dikirim antar perangkat lewat Wi-Fi atau hotspot yang sama.
+OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on **Windows** and **Android**. Everything runs **offline**: no account, no internet, and your notes are stored as regular files in a folder you choose. Notes can be sent between devices over the same Wi-Fi network or hotspot.
 
-![Tampilan utama OneType di Windows](docs/screenshots/02-editor.png)
+![OneType main window on Windows](docs/screenshots/02-editor.png)
 
-## Daftar isi
+## Contents
 
-- [Unduh dan pasang](#unduh-dan-pasang)
-- [Memulai: memilih folder penyimpanan](#memulai-memilih-folder-penyimpanan)
-- [Mengelola catatan dan folder](#mengelola-catatan-dan-folder)
-- [Menulis dan memformat](#menulis-dan-memformat)
-- [Mencari dan mengganti teks](#mencari-dan-mengganti-teks)
-- [Mengirim catatan ke perangkat lain](#mengirim-catatan-ke-perangkat-lain)
-- [Menerima catatan](#menerima-catatan)
-- [Auto-Import dari folder Download (Android)](#auto-import-dari-folder-download-android)
-- [Tampilan dan pengaturan](#tampilan-dan-pengaturan)
-- [Bahasa Indonesia dan English](#bahasa-indonesia-dan-english)
-- [Pintasan keyboard](#pintasan-keyboard)
-- [Pertanyaan umum dan pemecahan masalah](#pertanyaan-umum-dan-pemecahan-masalah)
-- [Lisensi dan ketentuan](#lisensi-dan-ketentuan)
+- [Download and install](#download-and-install)
+- [Getting started: choose a storage folder](#getting-started-choose-a-storage-folder)
+- [Managing notes and folders](#managing-notes-and-folders)
+- [Writing and formatting](#writing-and-formatting)
+- [Find and replace](#find-and-replace)
+- [Sending notes to another device](#sending-notes-to-another-device)
+- [Receiving notes](#receiving-notes)
+- [Auto-import from the Download folder (Android)](#auto-import-from-the-download-folder-android)
+- [Appearance and settings](#appearance-and-settings)
+- [English and Indonesian](#english-and-indonesian)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [License and terms](#license-and-terms)
 
-## Unduh dan pasang
+## Download and install
 
-Unduh versi terbaru dari halaman [Releases](https://github.com/Montsyy/onetype-v2/releases/latest).
+Download the latest version from the [Releases](https://github.com/Montsyy/onetype-v2/releases/latest) page.
 
-| File | Untuk |
+| File | For |
 | --- | --- |
-| `OneType_x.y.z_x64-setup.exe` | Windows 10/11, dengan installer |
-| `OneType-x.y.z-portable.exe` | Windows 10/11, langsung jalan tanpa instalasi |
-| `OneType-x.y.z-arm64.apk` | Android 7.0 ke atas |
+| `OneType_x.y.z_x64-setup.exe` | Windows 10/11, with installer |
+| `OneType-x.y.z-portable.exe` | Windows 10/11, runs without installation |
+| `OneType-x.y.z-arm64.apk` | Android 7.0 or later |
 
 **Windows**
-1. Jalankan file `setup.exe`, lalu ikuti langkah instalasi. Versi portable cukup dijalankan langsung.
-2. Jika muncul peringatan SmartScreen, pilih **More info**, lalu **Run anyway**.
+1. Run the `setup.exe` file and follow the installation steps. The portable version runs directly.
+2. If a SmartScreen warning appears, choose **More info**, then **Run anyway**.
+3. To update, run the installer of the new version. Your notes and settings are kept.
 
 **Android**
-1. Unduh file `.apk` di HP, lalu buka.
-2. Jika diminta, izinkan **Instal aplikasi tidak dikenal** untuk browser atau file manager yang Anda pakai.
-3. Jika pemasangan gagal karena sudah ada versi lama dari sumber lain, hapus (uninstall) versi lama terlebih dahulu.
+1. Download the `.apk` file on your phone, then open it.
+2. If asked, allow **Install unknown apps** for the browser or file manager you are using.
+3. To update, install the new `.apk` over the old version. If installation fails because the old version came from another source, uninstall it first.
 
-## Memulai: memilih folder penyimpanan
+## Getting started: choose a storage folder
 
-Saat pertama dibuka, OneType meminta folder tempat menyimpan catatan.
+When you first open OneType, it asks for a folder to store your notes in.
 
-![Memilih folder penyimpanan](docs/screenshots/01-pilih-folder.png)
+![Choosing a storage folder](docs/screenshots/01-choose-folder.png)
 
-- **Pilih folder...** untuk memakai folder mana pun, misalnya folder yang disinkronkan dengan layanan cloud.
-- **Gunakan folder default** untuk membuat folder `OneType` di dalam folder Documents.
-- Di Android, aplikasi akan membuka layar **Akses semua file**. Aktifkan izin tersebut agar OneType bisa membaca dan menyimpan catatan di folder pilihan Anda.
-- Tombol **Indonesia / English** di pojok kanan atas layar ini langsung mengganti bahasa aplikasi.
-- Tautan **Syarat dan Ketentuan** di bagian bawah layar membuka ketentuan pemakaian OneType.
+- **Choose folder...** lets you use any folder, such as one that syncs with a cloud service.
+- **Use the default folder** creates a `OneType` folder inside your Documents folder.
+- On Android, the app opens the **All files access** screen. Turn the permission on so OneType can read and save notes in the folder you chose.
+- On Android, **App internal storage** needs no extra permission, but notes stored there are deleted when the app is uninstalled.
+- The **Indonesia / English** switch in the top right corner of this screen changes the app language right away.
+- The **Terms and Conditions** link at the bottom of the screen opens OneType's terms of use.
 
-Untuk mengganti folder penyimpanan di kemudian hari, klik nama folder di bagian atas daftar file.
+To change the storage folder later, click the folder name at the top of the file list.
 
-## Mengelola catatan dan folder
+## Managing notes and folders
 
-Daftar file menampilkan isi folder penyimpanan dalam bentuk pohon folder. Klik catatan untuk membukanya.
+The file list shows the contents of your storage folder as a folder tree. Click a note to open it.
 
-![Menu aksi pada file](docs/screenshots/03-menu-file.png)
+![File actions menu](docs/screenshots/03-file-menu.png)
 
-- **File baru** membuat catatan `.md` atau `.txt`. Tombol ikon folder di sebelahnya membuat **folder baru**.
-- Klik sebuah folder untuk membuka atau menutup isinya. Folder yang terakhir diklik menjadi lokasi awal untuk file dan folder baru.
-- Jendela **File baru** dan **Folder baru** selalu menampilkan **Lokasi** tujuan. Tekan **Ubah** untuk memilih folder lain sebelum menekan **Buat**.
-- File yang tidak berada di dalam folder mana pun dikumpulkan di grup **File tanpa folder**. Klik judul grup untuk menyembunyikan atau menampilkan isinya agar daftar tetap rapi. Klik ini juga menjadikan folder utama sebagai lokasi awal file baru. Pilihan sembunyikan atau tampilkan diingat saat aplikasi dibuka lagi, dan grup otomatis terbuka ketika Anda membuat file baru di folder utama.
-- Tombol **⋯** pada file berisi **Ganti nama**, **Pindahkan**, **Kirim via LAN**, dan **Hapus**.
-- Tombol **⋯** pada folder berisi **File baru di sini**, **Subfolder baru**, **Ganti nama**, **Pindahkan**, **Kirim isi folder**, dan **Hapus folder**.
-- Kotak **Cari file...** mencari berdasarkan nama file atau nama folder.
-- Tombol **Terbaru / Nama** mengubah urutan daftar.
-- Tombol **Muat ulang** (ikon panah melingkar) menyegarkan daftar. Daftar juga diperbarui otomatis saat Anda kembali ke jendela OneType.
+- **New file** creates a `.md` or `.txt` note. The folder icon button next to it creates a **new folder**.
+- Click a folder to expand or collapse it. The last folder you clicked becomes the starting location for new files and folders.
+- The **New file** and **New folder** windows always show the destination **Location**. Press **Change** to pick another folder before pressing **Create**.
+- Files that are not inside any folder are grouped under **Files without a folder**. Click the group header to hide or show its contents and keep the list tidy. This click also makes the main folder the starting location for new files. Whether the group is hidden or shown is remembered the next time you open the app, and the group opens automatically when you create a new file in the main folder.
+- The **⋯** button on a file offers **Rename**, **Move**, **Send via LAN**, and **Delete**.
+- The **⋯** button on a folder offers **New file here**, **New subfolder**, **Rename**, **Move**, **Send folder contents**, and **Delete folder**.
+- The **Search files...** box searches by file or folder name.
+- The **Recent / Name** button changes the sort order.
+- The **Reload** button (circular arrow icon) refreshes the list. The list also refreshes automatically when you return to the OneType window.
 
-> Menghapus file atau folder bersifat permanen. OneType selalu meminta konfirmasi terlebih dahulu.
+> Deleting a file or folder is permanent. OneType always asks for confirmation first.
 
-![Memilih lokasi file baru](docs/screenshots/15-file-baru.png)
+![Choosing the location of a new file](docs/screenshots/15-new-file.png)
 
 <p>
-  <img src="docs/screenshots/08-android-daftar.png" alt="Daftar file di Android" width="260">
+  <img src="docs/screenshots/08-android-list.png" alt="File list on Android" width="260">
 </p>
 
-## Menulis dan memformat
+## Writing and formatting
 
-Catatan disimpan otomatis setiap kali Anda berhenti mengetik, jadi tidak ada tombol simpan yang perlu diingat. `Ctrl+S` tetap bisa dipakai untuk menyimpan saat itu juga.
+Notes are saved automatically whenever you stop typing, so there is no save button to remember. You can still press `Ctrl+S` to save right away.
 
-- **Toolbar format:** judul, tebal, miring, coret, kode, tautan, daftar, daftar bernomor, checklist, kutipan, urungkan, ulangi, serta [cari dan ganti](#mencari-dan-mengganti-teks).
-- **Mode tampilan** untuk file `.md`: **Edit**, **Berdampingan** (editor dan hasil di layar lebar), dan **Preview**. Di HP, gunakan tombol mata untuk beralih ke Preview.
-- Menekan Enter di dalam daftar atau checklist otomatis melanjutkan butir berikutnya.
-- Gambar dengan alamat relatif, misalnya `![](gambar/foto.png)`, ditampilkan dari folder penyimpanan. Tautan ke catatan lain di folder yang sama bisa diklik untuk membukanya.
-- File `.txt` dibuka sebagai teks biasa tanpa format Markdown.
+- **Formatting toolbar:** heading, bold, italic, strikethrough, code, link, bulleted list, numbered list, checklist, quote, undo, redo, and [find and replace](#find-and-replace).
+- **View modes** for `.md` files: **Edit**, **Side by side** (editor and preview together on wide screens), and **Preview**. On phones, use the eye button to switch to Preview.
+- Pressing Enter inside a list or checklist automatically continues with the next item.
+- The status bar shows the cursor position along with the word and character count.
+- Images with relative paths, such as `![](images/photo.png)`, are displayed from the storage folder. Links to other notes in the same folder can be clicked to open them.
+- `.txt` files open as plain text without Markdown formatting.
 
 <p>
-  <img src="docs/screenshots/09-android-editor.png" alt="Editor di Android" width="260">
+  <img src="docs/screenshots/09-android-editor.png" alt="Editor on Android" width="260">
   &nbsp;
-  <img src="docs/screenshots/10-android-preview.png" alt="Preview di Android" width="260">
+  <img src="docs/screenshots/10-android-preview.png" alt="Preview on Android" width="260">
 </p>
 
-## Mencari dan mengganti teks
+## Find and replace
 
-Tekan `Ctrl+F` atau ikon kaca pembesar di toolbar untuk mencari di dalam catatan yang sedang dibuka. Semua hasil langsung disorot, dan penghitung di samping kotak pencarian menunjukkan posisi hasil yang sedang dipilih, misalnya **2 dari 3**.
+Press `Ctrl+F` or the magnifying glass icon in the toolbar to search the open note. All matches are highlighted right away, and the counter next to the search box shows which match is selected, for example **2 of 3**.
 
-![Mencari dan mengganti teks](docs/screenshots/14-cari-ganti.png)
+![Find and replace](docs/screenshots/14-find-replace.png)
 
-- `Enter` pindah ke hasil berikutnya, `Shift+Enter` ke hasil sebelumnya. Tombol panah atas dan bawah melakukan hal yang sama.
-- **Aa** mencocokkan huruf besar dan kecil secara persis. Misalnya `Data` tidak akan cocok dengan `data`.
-- **ab** hanya mencocokkan kata utuh. Misalnya `kata` tidak akan cocok dengan `katakan`.
-- **`.*`** mengaktifkan ekspresi reguler (regex) untuk pencarian lanjutan. Pola yang tidak valid ditandai dengan pesan *Regex tidak valid*.
-- Tekan `Ctrl+H` atau tombol panah di sisi kiri untuk menampilkan baris **Ganti**. **Ganti** mengganti hasil yang sedang dipilih, sedangkan **Ganti semua** mengganti seluruh hasil sekaligus. Penggantian bisa dibatalkan dengan `Ctrl+Z` di editor.
-- Tekan `Esc` atau tombol **x** untuk menutup pencarian. Kata kunci dan pilihan pencarian tetap diingat saat berpindah catatan.
+- `Enter` moves to the next match and `Shift+Enter` to the previous one. The up and down arrow buttons do the same.
+- **Aa** matches uppercase and lowercase letters exactly. For example, `Data` will not match `data`.
+- **ab** matches whole words only. For example, `form` will not match `forms`.
+- **`.*`** turns on regular expressions (regex) for advanced searches. An invalid pattern is flagged with the message *Invalid regex*.
+- Press `Ctrl+H` or the arrow button on the left to show the **Replace** row. **Replace** replaces the selected match, while **Replace all** replaces every match at once. You can undo a replacement with `Ctrl+Z` in the editor.
+- Press `Esc` or the **x** button to close the search. Your search term and options are remembered when you switch notes.
 
-## Mengirim catatan ke perangkat lain
+## Sending notes to another device
 
-Pengirim dan penerima harus terhubung ke **Wi-Fi atau hotspot yang sama**. Internet tidak diperlukan.
+The sender and receiver must be connected to **the same Wi-Fi network or hotspot**. No internet connection is needed.
 
-1. Tekan **Kirim** di daftar file. Bisa juga lewat menu **⋯** pada file (**Kirim via LAN**) atau pada folder (**Kirim isi folder**).
-2. Centang file yang ingin dikirim. Centang nama folder untuk memilih semua isinya.
-3. Tekan **Buat kode**.
-4. Tunjukkan **kode QR** atau **kode 6 digit** ke penerima, lalu biarkan jendela tetap terbuka sampai pengiriman selesai.
+1. Press **Send** in the file list. You can also use the **⋯** menu on a file (**Send via LAN**) or on a folder (**Send folder contents**).
+2. Check the files you want to send. Check a folder name to select everything inside it.
+3. Press **Create code**.
+4. Show the **QR code** or the **6-digit code** to the receiver, and keep the window open until the transfer finishes.
 
-![Memilih file yang akan dikirim](docs/screenshots/04-kirim-pilih.png)
+![Choosing files to send](docs/screenshots/04-send-select.png)
 
-![Kode QR dan kode penerima](docs/screenshots/05-kirim-kode.png)
+![QR code and receiver code](docs/screenshots/05-send-code.png)
 
-Kode hanya berlaku **10 menit** dan untuk **satu penerima**. Tekan **Buat kode baru** jika waktunya habis.
+The code is valid for **10 minutes** and for **one receiver** only. Press **Create new code** if it expires.
 
-## Menerima catatan
+## Receiving notes
 
-1. Tekan **Terima** di daftar file.
-2. Ketik **kode 6 digit** dari pengirim. Di Android, Anda juga bisa menekan **Pindai QR** lalu mengarahkan kamera ke QR di layar pengirim.
-3. Catatan disimpan ke folder yang tertulis di **Simpan ke**. Tekan **Ubah** untuk memilih folder lain.
+1. Press **Receive** in the file list.
+2. Enter the **6-digit code** from the sender. On Android, you can also press **Scan QR** and point the camera at the QR code on the sender's screen.
+3. Notes are saved to the folder shown under **Save to**. Press **Change** to pick another folder.
 
 <p>
-  <img src="docs/screenshots/11-android-terima.png" alt="Menerima dengan kode atau QR di Android" width="260">
+  <img src="docs/screenshots/11-android-receive.png" alt="Receiving with a code or QR code on Android" width="260">
   &nbsp;
-  <img src="docs/screenshots/12-android-pindai.png" alt="Memindai QR di Android" width="260">
+  <img src="docs/screenshots/12-android-scan.png" alt="Scanning a QR code on Android" width="260">
 </p>
 
-Setelah selesai, daftar file yang diterima ditampilkan dan bisa langsung dibuka. Struktur folder dari pengirim ikut terbawa. File dengan nama yang sudah ada tidak ditimpa, tetapi disimpan dengan nama baru, misalnya `catatan 2.md`.
+When the transfer finishes, the received files are listed and you can open them right away. The sender's folder structure is kept. Files whose names already exist are never overwritten. They are saved under a new name instead, such as `note 2.md`.
 
-![Catatan berhasil diterima](docs/screenshots/06-terima-selesai.png)
+![Notes received successfully](docs/screenshots/06-receive-done.png)
 
-## Auto-Import dari folder Download (Android)
+## Auto-import from the Download folder (Android)
 
-File `.md` yang Anda unduh dari browser, email, atau aplikasi chat biasanya masuk ke folder **Download**. OneType otomatis **memindahkan** file `.md` tersebut ke folder penyimpanan aktif saat aplikasi dibuka atau kembali ke layar, lalu menampilkan pemberitahuan seperti *"2 file .md baru diimpor"*.
+`.md` files you download from a browser, email, or chat app usually land in the **Download** folder. OneType automatically **moves** those `.md` files into the active storage folder when the app opens or comes back to the screen, then shows a notification such as *"2 new .md files imported"*.
 
-- Tekan **Scan Download** di daftar file untuk memindai secara manual kapan saja.
-- Jika nama file sudah ada, file baru diberi nomor, misalnya `catatan (1).md`. File lama tidak pernah ditimpa.
-- Fitur ini bisa dimatikan lewat menu **Pengaturan** (ikon penggeser di pojok kanan atas), pada pilihan **Auto-Import Download**.
+- Press **Scan Downloads** in the file list to scan manually at any time.
+- If a file name already exists, the new file gets a number, such as `note (1).md`. Existing files are never overwritten.
+- You can turn this feature off in the **Settings** menu (the sliders icon in the top right corner) with the **Auto-import Downloads** option.
 
 <p>
-  <img src="docs/screenshots/13-android-pengaturan.png" alt="Pengaturan tampilan dan Auto-Import di Android" width="260">
+  <img src="docs/screenshots/13-android-settings.png" alt="Appearance and Auto-import settings on Android" width="260">
 </p>
 
-## Tampilan dan pengaturan
+## Appearance and settings
 
-Tekan ikon **Pengaturan** (ikon penggeser) di pojok kanan atas untuk membuka menu pengaturan:
+Press the **Settings** icon (the sliders icon) in the top right corner to open the settings menu:
 
-- **Bahasa:** Indonesia atau English.
-- **Tema:** Sistem, Terang, atau Gelap.
-- **Ukuran huruf** editor dan preview.
-- **Huruf editor:** Monospace atau Sans.
-- **Nomor baris** di editor.
-- **Animasi:** transisi dan efek gerak di seluruh aplikasi, misalnya saat membuka jendela, membuka folder, atau berganti tema. Matikan jika Anda lebih suka tampilan yang langsung berganti tanpa efek. Jika perangkat Anda diatur untuk mengurangi animasi, pilihan ini mati secara bawaan.
-- **Auto-Import Download** (khusus Android).
-- **Tentang & ketentuan:** versi aplikasi, Syarat dan Ketentuan, serta lisensi.
+- **Language:** Indonesia or English.
+- **Theme:** System, Light, or Dark.
+- **Font size** for the editor and preview.
+- **Editor font:** Monospace or Sans.
+- **Line numbers** in the editor.
+- **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
+- **Auto-import Downloads** (Android only).
+- **About & terms:** app version, Terms and Conditions, and license.
 
-![Tema gelap dan pengaturan tampilan](docs/screenshots/07-tema-gelap.png)
+![Dark theme and appearance settings](docs/screenshots/07-dark-theme.png)
 
-## Bahasa Indonesia dan English
+## English and Indonesian
 
-OneType tersedia dalam **Bahasa Indonesia** dan **English (US)**. Ganti bahasa lewat menu **Pengaturan**, bagian **Bahasa**, atau lewat tombol **Indonesia / English** di layar pemilihan folder. Seluruh tampilan, pesan, dan pemberitahuan langsung berganti tanpa perlu membuka ulang aplikasi, dan pilihan bahasa diingat untuk pembukaan berikutnya.
+OneType is available in **English (US)** and **Indonesian**. Switch languages in the **Settings** menu under **Language**, or with the **Indonesia / English** switch on the folder selection screen. All screens, messages, and notifications switch immediately without restarting the app, and your choice is remembered for next time.
 
-![OneType dalam bahasa Inggris](docs/screenshots/16-english.png)
+![OneType in Indonesian](docs/screenshots/16-indonesian.png)
 
-## Pintasan keyboard
+## Keyboard shortcuts
 
-| Pintasan | Fungsi |
+| Shortcut | Action |
 | --- | --- |
-| `Ctrl+N` | File baru |
-| `Ctrl+Shift+N` | Folder baru |
-| `Ctrl+S` | Simpan sekarang |
-| `Ctrl+E` | Beralih Edit / Preview |
-| `Ctrl+B` / `Ctrl+I` | Tebal / miring |
-| `Ctrl+K` | Sisipkan tautan |
-| `Ctrl+F` | Cari di catatan |
-| `Ctrl+H` | Cari dan ganti |
-| `Enter` / `Shift+Enter` | Hasil pencarian berikutnya / sebelumnya |
-| `Ctrl+Enter` (di kotak Ganti) | Ganti semua |
-| `Esc` | Tutup pencarian atau jendela |
-| `Ctrl+Z` / `Ctrl+Y` | Urungkan / ulangi |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Perbesar / perkecil / reset ukuran huruf |
+| `Ctrl+N` | New file |
+| `Ctrl+Shift+N` | New folder |
+| `Ctrl+S` | Save now |
+| `Ctrl+E` | Switch between Edit and Preview |
+| `Ctrl+B` / `Ctrl+I` | Bold / italic |
+| `Ctrl+K` | Insert link |
+| `Ctrl+F` | Find in note |
+| `Ctrl+H` | Find and replace |
+| `Enter` / `Shift+Enter` | Next / previous search result |
+| `Ctrl+Enter` (in the Replace box) | Replace all |
+| `Esc` | Close search or window |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Increase / decrease / reset font size |
 
-## Pertanyaan umum dan pemecahan masalah
+## FAQ and troubleshooting
 
-**Di mana catatan saya disimpan?**
-Di folder penyimpanan yang Anda pilih, sebagai file `.md` dan `.txt` biasa. Anda bebas membukanya dengan aplikasi lain, menyalinnya, atau mencadangkannya. Jika file yang sedang terbuka diubah dari aplikasi lain, OneType memuat ulang isinya saat Anda kembali ke jendela OneType atau menekan **Muat ulang**.
+**Where are my notes stored?**
+In the storage folder you chose, as regular `.md` and `.txt` files. You are free to open them with other apps, copy them, or back them up. If the open file is changed by another app, OneType reloads it when you return to the OneType window or press **Reload**.
 
-**Apakah OneType butuh internet?**
-Tidak. Semua fitur berjalan offline. Pengiriman catatan hanya memakai jaringan lokal (Wi-Fi atau hotspot) dan tidak melewati server mana pun.
+**Does OneType need the internet?**
+No. Every feature works offline. Sending notes only uses the local network (Wi-Fi or hotspot) and never goes through a server.
 
-**Penerima tidak menemukan pengirim.**
-- Pastikan kedua perangkat terhubung ke Wi-Fi atau hotspot yang sama.
-- Wi-Fi publik (kafe, kampus, kantor) sering memblokir komunikasi antar perangkat. Gunakan Wi-Fi rumah atau hotspot dari salah satu HP.
-- Di Windows, izinkan OneType di Windows Firewall untuk jaringan **Private**, dan pastikan profil jaringan Wi-Fi Anda adalah **Private**, bukan **Public**.
-- Coba pindai QR alih-alih mengetik kode, karena QR langsung berisi alamat pengirim.
+**The receiver can't find the sender.**
+- Make sure both devices are connected to the same Wi-Fi network or hotspot.
+- Public Wi-Fi (cafes, campuses, offices) often blocks communication between devices. Use your home Wi-Fi or a hotspot from one of the phones.
+- On Windows, allow OneType in Windows Firewall for **Private** networks, and make sure your Wi-Fi network profile is **Private**, not **Public**.
+- Try scanning the QR code instead of typing the code, because the QR code contains the sender's address directly.
 
-**Kode dianggap salah atau kedaluwarsa.**
-Kode hanya berlaku 10 menit dan untuk satu penerima. Tekan **Buat kode baru** di perangkat pengirim, lalu coba lagi.
+**The code is rejected or has expired.**
+Codes are valid for only 10 minutes and for one receiver. Press **Create new code** on the sending device, then try again.
 
-**Kamera tidak terbuka saat memindai QR.**
-Izinkan akses kamera saat diminta. Jika sebelumnya ditolak, tekan **Buka pengaturan izin aplikasi** pada pesan error, aktifkan izin **Kamera**, lalu coba lagi. Anda juga selalu bisa mengetik kode 6 digit secara manual.
+**The camera doesn't open when scanning a QR code.**
+Allow camera access when asked. If you denied it before, press **Open app permission settings** in the error message, turn on the **Camera** permission, then try again. You can always type the 6-digit code manually instead.
 
-**Catatan tidak muncul atau tidak bisa disimpan di Android.**
-Pastikan izin **Akses semua file** untuk OneType sudah aktif di pengaturan Android, lalu tekan tombol **Muat ulang** di daftar file.
+**Notes don't show up or can't be saved on Android.**
+Make sure the **All files access** permission for OneType is turned on in Android settings, then press the **Reload** button in the file list.
 
-**Apakah pengiriman catatan aman?**
-Kode berlaku singkat, hanya untuk satu penerima, dan pengiriman otomatis berhenti setelah beberapa kali kode salah. Data dikirim tanpa enkripsi di jaringan lokal, jadi gunakan fitur ini di jaringan yang Anda percaya, seperti Wi-Fi rumah atau hotspot sendiri.
+**Is sending notes secure?**
+Codes are short-lived, work for one receiver only, and the transfer stops automatically after several wrong code attempts. Data is sent unencrypted over the local network, so use this feature on networks you trust, such as your home Wi-Fi or your own hotspot.
 
-**Batas ukuran pengiriman.**
-Maksimal 100 file per pengiriman, 10 MB per file, dan 50 MB total. Hanya file `.md` dan `.txt` yang bisa dikirim.
+**Transfer size limits.**
+Up to 100 files per transfer, 10 MB per file, and 50 MB in total. Only `.md` and `.txt` files can be sent.
 
-## Lisensi dan ketentuan
+## License and terms
 
-OneType dirilis di bawah [Lisensi MIT](LICENSE). Pemakaian aplikasi diatur oleh [Syarat dan Ketentuan](TERMS.md) ([versi bahasa Inggris](TERMS.en.md)), yang menjelaskan data dan privasi, izin perangkat, pengiriman lewat jaringan lokal, Auto-Import Download, serta batasan tanggung jawab.
+OneType is released under the [MIT License](LICENSE). Use of the app is governed by the [Terms and Conditions](TERMS.en.md) ([Indonesian version](TERMS.md)), which cover data and privacy, device permissions, transfers over the local network, Auto-import Downloads, and limitation of liability.
 
-Kedua dokumen juga bisa dibaca langsung di aplikasi lewat **Pengaturan > Tentang & ketentuan**, beserta versi aplikasi dan daftar komponen sumber terbuka yang dipakai. Tautan pada ketentuan yang mengarah ke Lisensi MIT langsung membuka tab **Lisensi**, dan dokumen mengikuti bahasa aplikasi yang sedang dipakai.
+Both documents can also be read in the app under **Settings > About & terms**, along with the app version and the open source components it uses. A link in the terms that points to the MIT License opens the **License** tab directly, and the documents follow the app's current language.
 
-![Tentang dan ketentuan](docs/screenshots/17-tentang.png)
+![About and terms](docs/screenshots/17-about.png)
