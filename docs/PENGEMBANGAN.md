@@ -159,7 +159,9 @@ Workflow `.github/workflows/release.yml` (**Actions → Release OneType → Run 
 1. Naikkan versi yang sama di `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, dan `src-tauri/tauri.conf.json`. Tag rilis wajib sama dengan versi di `tauri.conf.json`, misalnya `v0.2.0`.
 2. Tulis catatan rilis di `.github/release-notes/v<versi>.md`. Bila file ini tidak ada, catatan dibuat otomatis dari daftar commit.
 3. Jalankan **Build OneType** untuk commit tersebut dan tunggu sampai sukses.
-4. Jalankan **Release OneType** dengan `run_id` dari run build tadi dan `tag` sesuai versi.
+4. Jalankan **Release OneType** dengan `mode` **publish**, `run_id` dari run build tadi, dan `tag` sesuai versi.
+
+Untuk memperbarui catatan rilis yang sudah terbit, ubah file `.github/release-notes/v<versi>.md`, lalu jalankan **Release OneType** dari branch yang berisi perubahan itu dengan `mode` **update-notes** dan `tag` rilisnya. `run_id` tidak diperlukan. Hanya deskripsi rilis yang berubah, sedangkan judul, status pre-release, dan file unduhan tetap.
 
 ## Editor
 
