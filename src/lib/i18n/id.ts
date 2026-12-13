@@ -246,7 +246,7 @@ export const id = {
   "setup.termsLink": "Syarat dan Ketentuan",
 
   "send.title": "Kirim via LAN",
-  "send.intro": "Pilih file yang akan dikirim. Struktur folder ikut terkirim.",
+  "send.intro": "Pilih file yang akan dikirim. Penerima bisa memilih menyimpan dengan atau tanpa folder.",
   "send.filter": "Saring file...",
   "send.empty": "Tidak ada file untuk dikirim.",
   "send.summary": "{count} file · {size}",
@@ -280,6 +280,11 @@ export const id = {
   "receive.scan": "Pindai QR",
   "receive.submit": "Terima",
   "receive.saveTo": "Simpan ke",
+  "receive.layout": "Susunan folder",
+  "receive.keepFolders": "Ikuti folder pengirim",
+  "receive.flatten": "Langsung ke folder ini",
+  "receive.keepFoldersHint": "Subfolder dari pengirim ikut dibuat. Folder yang namanya sama digabung, bukan digandakan.",
+  "receive.flattenHint": "Semua file masuk ke folder ini tanpa subfolder dari pengirim.",
   "receive.tip":
     "Kedua perangkat harus berada di Wi-Fi atau hotspot yang sama. File dengan nama sama tidak ditimpa.",
   "receive.receiving": "Menerima dari {sender}: {received} dari {total} file",

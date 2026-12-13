@@ -26,7 +26,9 @@
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import ConflictReview from "./ConflictReview.svelte";
+  import { settings } from "../stores/settings.svelte";
   import FolderPicker from "./FolderPicker.svelte";
+  import Segmented from "./Segmented.svelte";
   import Icon from "./Icon.svelte";
 
   let {
@@ -106,7 +108,7 @@
     choices = {};
     try {
       await workspace.flush();
-      const received = await receiveFiles(target, folder);
+      const received = await receiveFiles(target, folder, settings.receiveKeepFolders);
       result = received;
       entries = baseEntries(received);
       phase = received.conflicts.length > 0 ? "conflicts" : "done";
@@ -314,6 +316,19 @@
                 <FolderPicker bind:value={folder} label={t("move.target")} />
               </div>
             {/if}
+            <div class="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-700" data-testid="receive-layout">
+              <Segmented
+                size="sm"
+                label={t("receive.layout")}
+                options={[
+                  { value: "keep", label: t("receive.keepFolders"), icon: "folder" },
+                  { value: "flat", label: t("receive.flatten"), icon: "file" },
+                ]}
+                value={settings.receiveKeepFolders ? "keep" : "flat"}
+                onchange={(value) => void settings.update("receiveKeepFolders", value === "keep")}
+              />
+              <p class="mt-1.5 text-[11px] text-zinc-500">{settings.receiveKeepFolders ? t("receive.keepFoldersHint") : t("receive.flattenHint")}</p>
+            </div>
           </div>
 
           <p class="flex gap-2 text-xs text-zinc-500">

@@ -317,6 +317,7 @@ pub fn transfer_stop_send(state: State<'_, TransferState>) {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn transfer_receive(
     app: AppHandle,
     state: State<'_, TransferState>,
@@ -325,6 +326,7 @@ pub async fn transfer_receive(
     hosts: Option<Vec<String>>,
     port: Option<u16>,
     folder: Option<String>,
+    keep_folders: Option<bool>,
 ) -> AppResult<ReceiveResult> {
     let dir = target_dir(&active_dir(&storage)?, folder.as_deref())?;
     let code = normalize_code(&code).ok_or_else(|| {
@@ -361,6 +363,7 @@ pub async fn transfer_receive(
             port: port.filter(|p| *p != 0),
             discovery: true,
             search_timeout: SEARCH_TIMEOUT,
+            keep_folders: keep_folders.unwrap_or(true),
         },
         Arc::new(move |event: ReceiveEvent| {
             let _ = emitter.emit(RECEIVE_EVENT, event);
