@@ -5,13 +5,11 @@
 </script>
 
 <script lang="ts">
-  import { canImportDownloads } from "../api/importer";
   import { isRelInside } from "../api/notes";
   import { errorMessage } from "../errors";
   import { formatModified, formatSize } from "../format";
   import { t } from "../i18n/i18n.svelte";
   import { fade, pop, slide } from "../motion";
-  import { importer } from "../stores/importer.svelte";
   import { settings } from "../stores/settings.svelte";
   import { confirmation } from "../stores/confirm.svelte";
   import { toasts } from "../stores/toast.svelte";
@@ -350,17 +348,6 @@
         {t("sidebar.receive")}
       </button>
     </div>
-    {#if canImportDownloads}
-      <button
-        type="button"
-        class="ot-press flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        disabled={importer.running}
-        onclick={() => importer.run(true)}
-      >
-        <Icon name="download" class="h-4 w-4 {importer.running ? 'animate-pulse' : ''}" />
-        {importer.running ? t("sidebar.scanningDownload") : t("sidebar.scanDownload")}
-      </button>
-    {/if}
   </div>
 
   <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-4" role="tree" aria-label={t("sidebar.treeLabel")} data-testid="file-tree">

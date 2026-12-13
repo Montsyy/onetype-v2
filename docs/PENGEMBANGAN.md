@@ -205,8 +205,8 @@ Jika penerima tidak menemukan pengirim: pastikan kedua perangkat di Wi-Fi/hotspo
 - Pemindahan memakai `std::fs::rename`, dengan fallback `std::fs::copy` + `std::fs::remove_file` bila beda mount point. Jika sumber gagal dihapus, salinan dibatalkan agar tidak terjadi duplikasi.
 - Nama yang sudah ada tidak ditimpa: `catatan.md` menjadi `catatan (1).md`, `catatan (2).md`, dan seterusnya.
 - File tersembunyi (mis. `.pending-...` milik DownloadManager) dan file yang diubah kurang dari 3 detik lalu (masih diunduh) dilewati sampai pemindaian berikutnya.
-- Pemicu otomatis: saat aplikasi dibuka, saat kembali ke foreground (`visibilitychange` dan event resume dari `MainActivity`), dan setelah folder penyimpanan diganti. Pemicu manual: tombol **Scan Download** di sidebar (hanya Android).
-- Toggle **Auto-Import Download** ada di menu pengaturan (ikon huruf T), disimpan di `tauri-plugin-store` (`autoImportDownloads`, default aktif). Tombol manual tetap berfungsi walau toggle mati.
+- Pemicu otomatis: saat aplikasi dibuka, saat kembali ke foreground (`visibilitychange` dan event resume dari `MainActivity`), dan setelah folder penyimpanan diganti. Pemicu manual: tombol **Scan Download sekarang** di menu pengaturan, di bawah toggle Auto-Import Download (hanya Android).
+- Toggle **Auto-Import Download** ada di menu pengaturan (ikon slider di kanan atas), disimpan di `tauri-plugin-store` (`autoImportDownloads`, default aktif). Tombol manual tetap berfungsi walau toggle mati.
 - Izin: `MANAGE_EXTERNAL_STORAGE` (Android 11+), `WRITE_EXTERNAL_STORAGE` sampai API 29, dan `READ_EXTERNAL_STORAGE` sampai API 32 sudah diinjeksi oleh `scripts/patch-android.mjs`. Bila izin "Akses semua file" belum diberikan, tombol manual membuka layar pengaturannya. Command ini memakai `std::fs` di Rust sehingga tidak membutuhkan scope `plugin-fs`, dan command aplikasi Tauri v2 otomatis diizinkan untuk jendela `main` karena proyek tidak memakai app manifest ACL.
 
 ## Catatan platform

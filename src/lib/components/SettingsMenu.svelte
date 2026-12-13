@@ -152,7 +152,7 @@
       </div>
 
       {#if canImportDownloads}
-        <div class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+        <div class="space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-700">
           <Toggle
             label={t("settings.autoImport")}
             description={t("settings.autoImportHint")}
@@ -162,6 +162,15 @@
               if (enabled) void importer.run(true);
             }}
           />
+          <button
+            type="button"
+            class="ot-press flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            disabled={importer.running}
+            onclick={() => importer.run(true)}
+          >
+            <Icon name="download" class="h-4 w-4 {importer.running ? 'animate-pulse' : ''}" />
+            {importer.running ? t("settings.scanningDownload") : t("settings.scanDownload")}
+          </button>
         </div>
       {/if}
 

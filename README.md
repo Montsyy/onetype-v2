@@ -144,9 +144,9 @@ When the transfer finishes, the received files are listed and you can open them 
 
 `.md` files you download from a browser, email, or chat app usually land in the **Download** folder. OneType automatically **moves** those `.md` files into the active storage folder when the app opens or comes back to the screen, then shows a notification such as *"2 new .md files imported"*.
 
-- Press **Scan Downloads** in the file list to scan manually at any time.
+- To scan manually at any time, open the **Settings** menu (the sliders icon in the top right corner) and press **Scan Downloads now**. This works even when automatic import is turned off.
 - If a file name already exists, the new file gets a number, such as `note (1).md`. Existing files are never overwritten.
-- You can turn this feature off in the **Settings** menu (the sliders icon in the top right corner) with the **Auto-import Downloads** option.
+- To turn off automatic import, switch off **Auto-import Downloads** in the same menu.
 
 <p>
   <img src="docs/screenshots/13-android-settings.png" alt="Appearance and Auto-import settings on Android" width="260">
@@ -162,7 +162,7 @@ Press the **Settings** icon (the sliders icon) in the top right corner to open t
 - **Editor font:** Monospace or Sans.
 - **Line numbers** in the editor.
 - **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
-- **Auto-import Downloads** (Android only).
+- **Auto-import Downloads** and **Scan Downloads now** (Android only).
 - **About & terms:** app version, Terms and Conditions, and license.
 
 ![Dark theme and appearance settings](docs/screenshots/07-dark-theme.png)

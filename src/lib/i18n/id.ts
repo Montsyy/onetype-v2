@@ -88,6 +88,8 @@ export const id = {
   "settings.animationsHint": "Transisi dan efek gerak di seluruh aplikasi.",
   "settings.autoImport": "Auto-Import Download",
   "settings.autoImportHint": "Pindahkan file .md dari folder Download ke folder aktif saat aplikasi dibuka.",
+  "settings.scanDownload": "Scan Download sekarang",
+  "settings.scanningDownload": "Memindai Download...",
 
   "about.open": "Tentang & ketentuan",
   "about.version": "Versi {version}",
@@ -113,8 +115,6 @@ export const id = {
   "sidebar.sortName": "Nama",
   "sidebar.send": "Kirim",
   "sidebar.receive": "Terima",
-  "sidebar.scanDownload": "Scan Download",
-  "sidebar.scanningDownload": "Memindai Download...",
   "sidebar.treeLabel": "Daftar file",
   "sidebar.noMatch": "Tidak ada file yang cocok.",
   "sidebar.empty": "Belum ada file .md atau .txt di folder ini.",

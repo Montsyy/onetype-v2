@@ -90,6 +90,8 @@ export const en: Messages = {
   "settings.animationsHint": "Transitions and motion effects across the app.",
   "settings.autoImport": "Auto-import Downloads",
   "settings.autoImportHint": "Move .md files from the Download folder into the active folder when the app opens.",
+  "settings.scanDownload": "Scan Downloads now",
+  "settings.scanningDownload": "Scanning Downloads...",
 
   "about.open": "About & terms",
   "about.version": "Version {version}",
@@ -115,8 +117,6 @@ export const en: Messages = {
   "sidebar.sortName": "Name",
   "sidebar.send": "Send",
   "sidebar.receive": "Receive",
-  "sidebar.scanDownload": "Scan Downloads",
-  "sidebar.scanningDownload": "Scanning Downloads...",
   "sidebar.treeLabel": "File list",
   "sidebar.noMatch": "No matching files.",
   "sidebar.empty": "No .md or .txt files in this folder yet.",
