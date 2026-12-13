@@ -11,11 +11,18 @@
   import { LANGUAGES, t } from "../i18n/i18n.svelte";
   import { fade, pop, withViewTransition } from "../motion";
   import { importer } from "../stores/importer.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon, { type IconName } from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
   import Toggle from "./Toggle.svelte";
 
-  let { onabout }: { onabout?: () => void } = $props();
+  export interface LibraryLink {
+    icon: IconName;
+    label: string;
+    testid: string;
+    run: () => void;
+  }
+
+  let { onabout, links = [] }: { onabout?: () => void; links?: LibraryLink[] } = $props();
 
   let open = $state(false);
 
@@ -171,6 +178,27 @@
             <Icon name="download" class="h-4 w-4 {importer.running ? 'animate-pulse' : ''}" />
             {importer.running ? t("settings.scanningDownload") : t("settings.scanDownload")}
           </button>
+        </div>
+      {/if}
+
+      {#if links.length > 0}
+        <div class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <p class="mb-1 text-xs font-medium text-zinc-500">{t("settings.library")}</p>
+          {#each links as link (link.testid)}
+            <button
+              type="button"
+              data-testid={link.testid}
+              class="ot-press flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              onclick={() => {
+                open = false;
+                link.run();
+              }}
+            >
+              <Icon name={link.icon} class="h-4 w-4 shrink-0 text-zinc-500" />
+              <span class="flex-1">{link.label}</span>
+              <Icon name="chevron" class="h-4 w-4 shrink-0 text-zinc-400" />
+            </button>
+          {/each}
         </div>
       {/if}
 

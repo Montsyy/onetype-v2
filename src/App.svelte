@@ -40,6 +40,8 @@
   import StorageSetup from "./lib/components/StorageSetup.svelte";
   import Toasts from "./lib/components/Toasts.svelte";
   import MoveReviewDialog from "./lib/components/MoveReviewDialog.svelte";
+  import TrashDialog from "./lib/components/TrashDialog.svelte";
+  import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
   import { moveReview } from "./lib/stores/moveReview.svelte";
 
   type DialogState =
@@ -50,7 +52,8 @@
     | { type: "move"; target: MoveTarget }
     | { type: "send"; paths: string[] }
     | { type: "receive" }
-    | { type: "about"; tab: AboutTab };
+    | { type: "about"; tab: AboutTab }
+    | { type: "trash" };
 
   let booting = $state(true);
   let showSetup = $state(false);
@@ -80,6 +83,10 @@
       .filter((option) => option.value !== "split" || splitCapable)
       .map((option) => ({ ...option, labelClass: "hidden lg:inline" })),
   );
+
+  const libraryLinks = $derived<LibraryLink[]>([
+    { icon: "trash", label: t("trash.open"), testid: "open-trash", run: () => (dialog = { type: "trash" }) },
+  ]);
 
   const isMarkdown = $derived(workspace.active?.kind === "md");
   const viewMode = $derived<ViewMode>(
@@ -428,7 +435,7 @@
         />
       {/if}
 
-      <SettingsMenu onabout={() => (dialog = { type: "about", tab: "terms" })} />
+      <SettingsMenu links={libraryLinks} onabout={() => (dialog = { type: "about", tab: "terms" })} />
 
       {#if workspace.active}
         <button
@@ -553,6 +560,8 @@
   <ReceiveDialog initialFolder={workspace.currentFolder} onclose={() => (dialog = null)} onopened={onNoteOpened} />
 {:else if dialog?.type === "about"}
   <AboutDialog initialTab={dialog.tab} onclose={() => (dialog = null)} />
+{:else if dialog?.type === "trash"}
+  <TrashDialog onclose={() => (dialog = null)} />
 {/if}
 
 {#if moveReview.request}

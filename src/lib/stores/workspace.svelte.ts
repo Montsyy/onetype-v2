@@ -1,8 +1,6 @@
 import {
   createFolder,
   createNote,
-  deleteFolder,
-  deleteNote,
   fileName,
   isInside,
   isRelInside,
@@ -27,6 +25,7 @@ import { activateStorage, type StorageDir } from "../api/storage";
 import { errorMessage, UserError } from "../errors";
 import { t } from "../i18n/i18n.svelte";
 import { applyMove, checkMove, type MoveConflict, type MoveOutcome } from "../api/relocate";
+import { moveToTrash, restoreTrash, type RestoredItem, type TrashItem } from "../api/trash";
 import type { Resolution } from "../api/transfer";
 import { settings } from "./settings.svelte";
 import { toasts } from "./toast.svelte";
@@ -384,14 +383,10 @@ class Workspace {
     return rel;
   }
 
-  async deleteFolder(folder: FolderEntry): Promise<void> {
+  async deleteFolder(folder: FolderEntry): Promise<TrashItem> {
     const affectsActive = !!this.active && isInside(this.active.path, folder.path);
-    if (affectsActive) {
-      this.#clearTimers();
-      this.dirty = false;
-      await this.#queue;
-    }
-    await deleteFolder(folder.path);
+    if (affectsActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeFolderChange"));
+    const item = await moveToTrash(folder.path);
     if (affectsActive) {
       this.#closeActive();
       await settings.update("lastOpenedFile", null);
@@ -402,6 +397,15 @@ class Workspace {
     );
     if (isRelInside(this.currentFolder, folder.rel)) this.currentFolder = folder.parent;
     await this.refresh();
+    return item;
+  }
+
+  async restore(id: string): Promise<RestoredItem> {
+    const restored = await restoreTrash(id);
+    await this.refresh();
+    const parent = restored.folder ? restored.rel : restored.rel.split("/").slice(0, -1).join("/");
+    await this.reveal(parent);
+    return restored;
   }
 
   async mergeMove(
@@ -488,19 +492,16 @@ class Workspace {
     return renamed;
   }
 
-  async remove(note: NoteEntry): Promise<void> {
+  async remove(note: NoteEntry): Promise<TrashItem> {
     const isActive = this.active?.path === note.path;
-    if (isActive) {
-      this.#clearTimers();
-      this.dirty = false;
-      await this.#queue;
-    }
-    await deleteNote(note.path);
-    this.notes = this.notes.filter((item) => item.path !== note.path);
+    if (isActive && !(await this.flush())) throw new UserError(t("ws.saveBeforeDelete"));
+    const item = await moveToTrash(note.path);
+    this.notes = this.notes.filter((entry) => entry.path !== note.path);
     if (isActive) {
       this.#closeActive();
       await settings.update("lastOpenedFile", null);
     }
+    return item;
   }
 
   async #save(): Promise<boolean> {

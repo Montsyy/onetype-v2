@@ -107,6 +107,15 @@
     };
   }
 
+  function undoAction(id: string) {
+    return {
+      label: t("toast.undo"),
+      run: () => {
+        workspace.restore(id).catch((error) => toasts.show(errorMessage(error), "error"));
+      },
+    };
+  }
+
   async function confirmDelete(note: NoteEntry) {
     menuFor = null;
     const confirmed = await confirmation.ask({
@@ -117,8 +126,8 @@
     });
     if (!confirmed) return;
     try {
-      await workspace.remove(note);
-      toasts.show(t("toast.fileDeleted", { name: note.name }));
+      const item = await workspace.remove(note);
+      toasts.show(t("toast.fileDeleted", { name: note.name }), "info", 6000, undoAction(item.id));
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     }
@@ -138,8 +147,8 @@
     });
     if (!confirmed) return;
     try {
-      await workspace.deleteFolder(folder);
-      toasts.show(t("toast.folderDeleted", { name: folder.name }));
+      const item = await workspace.deleteFolder(folder);
+      toasts.show(t("toast.folderDeleted", { name: folder.name }), "info", 6000, undoAction(item.id));
     } catch (error) {
       toasts.show(errorMessage(error), "error");
     }

@@ -1,10 +1,12 @@
 mod error;
 mod i18n;
 mod import;
+mod library;
 mod open;
 mod relocate;
 mod storage;
 mod transfer;
+mod trash;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -51,7 +53,12 @@ pub fn run() {
             transfer::transfer_resolve,
             transfer::transfer_discard_pending,
             relocate::move_check,
-            relocate::move_apply
+            relocate::move_apply,
+            trash::trash_move,
+            trash::trash_list,
+            trash::trash_restore,
+            trash::trash_delete,
+            trash::trash_empty
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

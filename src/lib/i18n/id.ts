@@ -159,14 +159,14 @@ export const id = {
   "menu.deleteFolder": "Hapus folder",
 
   "confirm.deleteFileTitle": "Hapus file",
-  "confirm.deleteFileMessage": 'Hapus "{name}"? File akan dihapus permanen dari folder.',
+  "confirm.deleteFileMessage": 'Pindahkan "{name}" ke tempat sampah? Anda bisa memulihkannya dalam 30 hari.',
   "confirm.deleteFolderTitle": "Hapus folder",
-  "confirm.deleteFolderMessage": 'Hapus folder "{name}"? Seluruh isi folder akan dihapus permanen.',
+  "confirm.deleteFolderMessage": 'Pindahkan folder "{name}" ke tempat sampah? Anda bisa memulihkannya dalam 30 hari.',
   "confirm.deleteFolderMessageCount":
-    'Hapus folder "{name}" beserta {count} file catatan di dalamnya? Seluruh isi folder akan dihapus permanen.',
+    'Pindahkan folder "{name}" beserta {count} file catatan di dalamnya ke tempat sampah? Anda bisa memulihkannya dalam 30 hari.',
 
-  "toast.fileDeleted": '"{name}" dihapus.',
-  "toast.folderDeleted": 'Folder "{name}" dihapus.',
+  "toast.fileDeleted": '"{name}" dipindahkan ke tempat sampah.',
+  "toast.folderDeleted": 'Folder "{name}" dipindahkan ke tempat sampah.',
   "toast.folderNothingToSend": "Folder ini belum berisi file .md atau .txt.",
   "toast.renamed": 'Diganti menjadi "{name}"',
   "toast.folderCreated": 'Folder "{name}" dibuat.',
@@ -371,6 +371,25 @@ export const id = {
   "import.one": "1 file .md baru diimpor: {name}",
   "import.many": "{count} file .md baru diimpor",
   "import.none": "Tidak ada file .md baru di folder Download.",
+
+  "ws.saveBeforeDelete": "Perubahan gagal disimpan, file tidak dihapus.",
+  "toast.undo": "Urungkan",
+  "settings.library": "Pustaka",
+  "trash.open": "Tempat sampah",
+  "trash.title": "Tempat sampah",
+  "trash.subtitle": "Item dihapus permanen 30 hari setelah dibuang.",
+  "trash.empty": "Tempat sampah kosong.",
+  "trash.deleted": "Dibuang {time}",
+  "trash.notes": "{count} catatan",
+  "trash.restore": "Pulihkan",
+  "trash.deleteForever": "Hapus permanen",
+  "trash.emptyAll": "Kosongkan tempat sampah",
+  "trash.confirmEmptyTitle": "Kosongkan tempat sampah",
+  "trash.confirmEmptyMessage": "Hapus permanen {count} item? Tindakan ini tidak bisa dibatalkan.",
+  "trash.confirmDeleteMessage": 'Hapus permanen "{name}"? Tindakan ini tidak bisa dibatalkan.',
+  "trash.restored": '"{name}" dipulihkan.',
+  "trash.restoredRenamed": '"{name}" dipulihkan sebagai "{rel}" karena nama aslinya sudah dipakai.',
+  "trash.emptied": "Tempat sampah dikosongkan.",
 };
 
 export type Messages = typeof id;

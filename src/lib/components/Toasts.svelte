@@ -28,6 +28,19 @@
         <Icon name={icon} class="mt-0.5 h-4 w-4 shrink-0" />
       {/if}
       <span class="flex-1">{toast.message}</span>
+      {#if toast.action}
+        {@const action = toast.action}
+        <button
+          type="button"
+          class="-my-1 shrink-0 rounded-md px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline"
+          onclick={() => {
+            toasts.dismiss(toast.id);
+            action.run();
+          }}
+        >
+          {action.label}
+        </button>
+      {/if}
       <button
         type="button"
         class="opacity-70 transition-opacity hover:opacity-100"

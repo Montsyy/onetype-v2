@@ -182,10 +182,6 @@ export async function moveNote(note: NoteEntry, targetDir: string, targetFolder:
   return { ...note, path, folder: targetFolder };
 }
 
-export function deleteNote(path: string): Promise<void> {
-  return remove(path);
-}
-
 export async function createFolder(parentDir: string, name: string): Promise<string> {
   const problem = validateName(name, "folder");
   if (problem) throw new UserError(problem);
@@ -208,8 +204,4 @@ export async function moveFolder(folder: FolderEntry, targetDir: string): Promis
   const path = await assertAvailable(targetDir, folder.name, "folder");
   await rename(folder.path, path);
   return path;
-}
-
-export function deleteFolder(path: string): Promise<void> {
-  return remove(path, { recursive: true });
 }
