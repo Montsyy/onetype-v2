@@ -20,6 +20,7 @@
   import { themeState } from "./lib/stores/theme.svelte";
   import { toasts } from "./lib/stores/toast.svelte";
   import { workspace, type SaveState } from "./lib/stores/workspace.svelte";
+  import AboutDialog, { type AboutTab } from "./lib/components/AboutDialog.svelte";
   import ConfirmDialog from "./lib/components/ConfirmDialog.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import MoveDialog from "./lib/components/MoveDialog.svelte";
@@ -41,7 +42,8 @@
     | { type: "renameFolder"; folder: FolderEntry }
     | { type: "move"; target: MoveTarget }
     | { type: "send"; paths: string[] }
-    | { type: "receive" };
+    | { type: "receive" }
+    | { type: "about"; tab: AboutTab };
 
   let booting = $state(true);
   let showSetup = $state(false);
@@ -268,6 +270,7 @@
         void importer.run();
       }}
       oncancel={workspace.dir ? () => (showSetup = false) : undefined}
+      onterms={() => (dialog = { type: "about", tab: "terms" })}
     />
   {:else}
     <header class="flex h-12 shrink-0 items-center gap-1 border-b border-zinc-200 px-2 dark:border-zinc-800" in:fade={{ duration: 200 }}>
@@ -348,7 +351,7 @@
         {/if}
       {/if}
 
-      <SettingsMenu />
+      <SettingsMenu onabout={() => (dialog = { type: "about", tab: "terms" })} />
 
       {#if workspace.active}
         <button
@@ -471,6 +474,8 @@
   <SendDialog initialPaths={dialog.paths} onclose={() => (dialog = null)} />
 {:else if dialog?.type === "receive"}
   <ReceiveDialog initialFolder={workspace.currentFolder} onclose={() => (dialog = null)} onopened={onNoteOpened} />
+{:else if dialog?.type === "about"}
+  <AboutDialog initialTab={dialog.tab} onclose={() => (dialog = null)} />
 {/if}
 
 <ConfirmDialog />

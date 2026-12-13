@@ -40,7 +40,12 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 
 ```
 onetype-v2/
-├── .github/workflows/build.yml     CI: build .exe (Windows) dan .apk (Android)
+├── .github/
+│   ├── workflows/build.yml         CI: build .exe (Windows) dan .apk (Android)
+│   ├── workflows/release.yml       rilis GitHub dari artifact sebuah run build
+│   └── release-notes/v<versi>.md   catatan rilis per tag
+├── LICENSE                         Lisensi MIT
+├── TERMS.md / TERMS.en.md          Syarat dan Ketentuan (Indonesia / English), juga tampil di aplikasi
 ├── app-icon.png                    sumber ikon (npx tauri icon app-icon.png)
 ├── index.html
 ├── package.json
@@ -66,14 +71,14 @@ onetype-v2/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
 │       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
+│       │   └── importer.ts         import_md_from_downloads
 │       ├── qr/
 │       │   └── decoder.ts          decode frame kamera: BarcodeDetector bila ada, jsQR sebagai cadangan
-│       │   └── importer.ts         import_md_from_downloads
 │       ├── editor/
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
 │       │   ├── search.svelte.ts    panel pencarian kustom (SearchPanel.svelte) di sistem panel CodeMirror
 │       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
-│       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan
+│       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan, dokumen statis
 │       ├── stores/
 │       │   ├── settings.svelte.ts  plugin-store (settings.json)
 │       │   ├── workspace.svelte.ts pohon folder, file aktif, auto-save, operasi folder
@@ -84,8 +89,8 @@ onetype-v2/
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
 │                                   SendDialog, ReceiveDialog, ScanOverlay, ConfirmDialog, NoteView,
-│                                   EditorPane, PreviewPane, SearchPanel, SettingsMenu, Segmented,
-│                                   Toggle, Toasts, Icon
+│                                   EditorPane, PreviewPane, SearchPanel, SettingsMenu, AboutDialog,
+│                                   Segmented, Toggle, Toasts, Icon
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
@@ -146,6 +151,15 @@ Lalu tambahkan di **Settings → Secrets and variables → Actions**:
 | `ANDROID_KEYSTORE_PASSWORD` | password keystore |
 | `ANDROID_KEY_ALIAS` | `onetype` |
 | `ANDROID_KEY_PASSWORD` | password key (boleh sama) |
+
+## Rilis
+
+Workflow `.github/workflows/release.yml` (**Actions → Release OneType → Run workflow**) menerbitkan GitHub Release dari artifact sebuah run **Build OneType** yang sukses, lengkap dengan `SHA256SUMS.txt`.
+
+1. Naikkan versi yang sama di `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, dan `src-tauri/tauri.conf.json`. Tag rilis wajib sama dengan versi di `tauri.conf.json`, misalnya `v0.2.0`.
+2. Tulis catatan rilis di `.github/release-notes/v<versi>.md`. Bila file ini tidak ada, catatan dibuat otomatis dari daftar commit.
+3. Jalankan **Build OneType** untuk commit tersebut dan tunggu sampai sukses.
+4. Jalankan **Release OneType** dengan `run_id` dari run build tadi dan `tag` sesuai versi.
 
 ## Editor
 

@@ -15,11 +15,13 @@
     initialError = null,
     ondone,
     oncancel,
+    onterms,
   }: {
     current?: string | null;
     initialError?: string | null;
     ondone: () => void;
     oncancel?: () => void;
+    onterms?: () => void;
   } = $props();
 
   let busy = $state(false);
@@ -208,6 +210,17 @@
           {t("common.cancel")}
         </button>
       </div>
+    {/if}
+
+    {#if onterms}
+      <p class="mt-8 text-center text-xs text-zinc-500" in:fade|global={{ duration: 300, delay: 240 }}>
+        {t("setup.termsPrefix")}
+        <button
+          type="button"
+          class="rounded font-medium text-sky-600 underline-offset-2 hover:underline dark:text-sky-400"
+          onclick={onterms}>{t("setup.termsLink")}</button
+        >.
+      </p>
     {/if}
   </div>
 </div>

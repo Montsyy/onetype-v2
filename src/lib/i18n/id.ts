@@ -89,6 +89,17 @@ export const id = {
   "settings.autoImport": "Auto-Import Download",
   "settings.autoImportHint": "Pindahkan file .md dari folder Download ke folder aktif saat aplikasi dibuka.",
 
+  "about.open": "Tentang & ketentuan",
+  "about.version": "Versi {version}",
+  "about.tagline": "Editor catatan .md dan .txt yang sepenuhnya offline.",
+  "about.tabs": "Dokumen",
+  "about.terms": "Syarat & Ketentuan",
+  "about.license": "Lisensi",
+  "about.licenseNote": "OneType dirilis di bawah Lisensi MIT. Berikut teks resminya dalam bahasa Inggris.",
+  "about.thirdParty": "Komponen pihak ketiga",
+  "about.thirdPartyNote":
+    "OneType dibangun dengan komponen sumber terbuka berikut. Setiap komponen tetap tunduk pada lisensinya masing-masing.",
+
   "theme.system": "Sistem",
   "theme.light": "Terang",
   "theme.dark": "Gelap",
@@ -206,6 +217,8 @@ export const id = {
   "setup.useDefault": "Gunakan folder default",
   "setup.internal": "Penyimpanan internal aplikasi",
   "setup.internalHint": "Tanpa izin tambahan. File ikut terhapus saat aplikasi di-uninstall.",
+  "setup.termsPrefix": "Dengan memakai OneType, Anda menyetujui",
+  "setup.termsLink": "Syarat dan Ketentuan",
 
   "send.title": "Kirim via LAN",
   "send.intro": "Pilih file yang akan dikirim. Struktur folder ikut terkirim.",

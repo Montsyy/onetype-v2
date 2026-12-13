@@ -91,6 +91,17 @@ export const en: Messages = {
   "settings.autoImport": "Auto-import Downloads",
   "settings.autoImportHint": "Move .md files from the Download folder into the active folder when the app opens.",
 
+  "about.open": "About & terms",
+  "about.version": "Version {version}",
+  "about.tagline": "A fully offline editor for .md and .txt notes.",
+  "about.tabs": "Documents",
+  "about.terms": "Terms & Conditions",
+  "about.license": "License",
+  "about.licenseNote": "OneType is released under the MIT License. The official text is shown below.",
+  "about.thirdParty": "Third-party components",
+  "about.thirdPartyNote":
+    "OneType is built with the following open source components. Each remains subject to its own license.",
+
   "theme.system": "System",
   "theme.light": "Light",
   "theme.dark": "Dark",
@@ -207,6 +218,8 @@ export const en: Messages = {
   "setup.useDefault": "Use the default folder",
   "setup.internal": "App internal storage",
   "setup.internalHint": "No extra permission needed. Files are deleted when the app is uninstalled.",
+  "setup.termsPrefix": "By using OneType, you agree to the",
+  "setup.termsLink": "Terms and Conditions",
 
   "send.title": "Send via LAN",
   "send.intro": "Choose the files to send. Their folder structure is sent too.",

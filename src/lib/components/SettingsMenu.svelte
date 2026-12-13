@@ -15,6 +15,8 @@
   import Segmented from "./Segmented.svelte";
   import Toggle from "./Toggle.svelte";
 
+  let { onabout }: { onabout?: () => void } = $props();
+
   let open = $state(false);
 
   const themes = $derived<{ value: ThemePreference; label: string; icon: "monitor" | "sun" | "moon" }[]>([
@@ -160,6 +162,23 @@
               if (enabled) void importer.run(true);
             }}
           />
+        </div>
+      {/if}
+
+      {#if onabout}
+        <div class="border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <button
+            type="button"
+            class="ot-press flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            onclick={() => {
+              open = false;
+              onabout();
+            }}
+          >
+            <Icon name="info" class="h-4 w-4 shrink-0 text-zinc-500" />
+            <span class="flex-1">{t("about.open")}</span>
+            <Icon name="chevron" class="h-4 w-4 shrink-0 text-zinc-400" />
+          </button>
         </div>
       {/if}
     </div>

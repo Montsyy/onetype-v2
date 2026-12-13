@@ -18,6 +18,7 @@ OneType adalah aplikasi untuk menulis dan mengelola catatan `.md` (Markdown) dan
 - [Bahasa Indonesia dan English](#bahasa-indonesia-dan-english)
 - [Pintasan keyboard](#pintasan-keyboard)
 - [Pertanyaan umum dan pemecahan masalah](#pertanyaan-umum-dan-pemecahan-masalah)
+- [Lisensi dan ketentuan](#lisensi-dan-ketentuan)
 
 ## Unduh dan pasang
 
@@ -48,6 +49,7 @@ Saat pertama dibuka, OneType meminta folder tempat menyimpan catatan.
 - **Gunakan folder default** untuk membuat folder `OneType` di dalam folder Documents.
 - Di Android, aplikasi akan membuka layar **Akses semua file**. Aktifkan izin tersebut agar OneType bisa membaca dan menyimpan catatan di folder pilihan Anda.
 - Tombol **Indonesia / English** di pojok kanan atas layar ini langsung mengganti bahasa aplikasi.
+- Tautan **Syarat dan Ketentuan** di bagian bawah layar membuka ketentuan pemakaian OneType.
 
 Untuk mengganti folder penyimpanan di kemudian hari, klik nama folder di bagian atas daftar file.
 
@@ -158,6 +160,7 @@ Tekan ikon **Pengaturan** (ikon penggeser) di pojok kanan atas untuk membuka men
 - **Nomor baris** di editor.
 - **Animasi:** transisi dan efek gerak di seluruh aplikasi, misalnya saat membuka jendela, membuka folder, atau berganti tema. Matikan jika Anda lebih suka tampilan yang langsung berganti tanpa efek. Jika perangkat Anda diatur untuk mengurangi animasi, pilihan ini mati secara bawaan.
 - **Auto-Import Download** (khusus Android).
+- **Tentang & ketentuan:** versi aplikasi, Syarat dan Ketentuan, serta lisensi.
 
 ![Tema gelap dan pengaturan tampilan](docs/screenshots/07-tema-gelap.png)
 
@@ -213,3 +216,11 @@ Kode berlaku singkat, hanya untuk satu penerima, dan pengiriman otomatis berhent
 
 **Batas ukuran pengiriman.**
 Maksimal 100 file per pengiriman, 10 MB per file, dan 50 MB total. Hanya file `.md` dan `.txt` yang bisa dikirim.
+
+## Lisensi dan ketentuan
+
+OneType dirilis di bawah [Lisensi MIT](LICENSE). Pemakaian aplikasi diatur oleh [Syarat dan Ketentuan](TERMS.md) ([versi bahasa Inggris](TERMS.en.md)), yang menjelaskan data dan privasi, izin perangkat, pengiriman lewat jaringan lokal, Auto-Import Download, serta batasan tanggung jawab.
+
+Kedua dokumen juga bisa dibaca langsung di aplikasi lewat **Pengaturan > Tentang & ketentuan**, beserta versi aplikasi dan daftar komponen sumber terbuka yang dipakai. Tautan pada ketentuan yang mengarah ke Lisensi MIT langsung membuka tab **Lisensi**, dan dokumen mengikuti bahasa aplikasi yang sedang dipakai.
+
+![Tentang dan ketentuan](docs/screenshots/17-tentang.png)

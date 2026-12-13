@@ -116,6 +116,10 @@ export async function renderMarkdown(source: string, dir: string | null): Promis
   return fragment;
 }
 
+export function renderDocument(source: string): string {
+  return DOMPurify.sanitize(marked.parse(source, { async: false }), { FORBID_ATTR: ["style"] });
+}
+
 export type LinkTarget =
   | { type: "anchor"; id: string }
   | { type: "note"; name: string }
