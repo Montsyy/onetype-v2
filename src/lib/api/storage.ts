@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { appDataDir, documentDir, join } from "@tauri-apps/api/path";
+import { appDataDir, documentDir, homeDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n/i18n.svelte";
 import { androidBridge, isAndroid, pickAndroidFolder } from "../platform";
@@ -31,7 +31,8 @@ export async function pickStorageFolder(current?: string | null): Promise<string
 export async function defaultStoragePath(): Promise<string> {
   const bridge = androidBridge();
   if (bridge) return `${bridge.documentsDir().replace(/\/$/, "")}/${DEFAULT_FOLDER_NAME}`;
-  return join(await documentDir(), DEFAULT_FOLDER_NAME);
+  const documents = await documentDir().catch(async () => join(await homeDir(), "Documents"));
+  return join(documents, DEFAULT_FOLDER_NAME);
 }
 
 export async function internalStoragePath(): Promise<string> {

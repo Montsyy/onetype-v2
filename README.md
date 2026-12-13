@@ -5,7 +5,7 @@
 <h1 align="center">OneType</h1>
 
 <p align="center">
-  Offline Markdown and plain text notes for <b>Windows</b> and <b>Android</b>.<br>
+  Offline Markdown and plain text notes for <b>Windows</b>, <b>Linux</b>, and <b>Android</b>.<br>
   No account, no internet, just your own files.
 </p>
 
@@ -19,7 +19,7 @@
   <a href="#faq-and-troubleshooting">FAQ</a>
 </p>
 
-OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on **Windows** and **Android**. Everything runs **offline**: no account, no internet, and your notes are stored as regular files in a folder you choose. Notes can be sent between devices over the same Wi-Fi network or hotspot.
+OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on **Windows**, **Linux**, and **Android**. Everything runs **offline**: no account, no internet, and your notes are stored as regular files in a folder you choose. Notes can be sent between devices over the same Wi-Fi network or hotspot.
 
 ![OneType main window on Windows](docs/screenshots/02-editor.png)
 
@@ -33,7 +33,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Duplicate check when moving:** moving a note onto a file with the same name shows what's different first, and moving a folder onto a folder with the same name merges them.
 - **Find and replace** with match case, whole word, and regular expressions.
 - **Print, save as PDF, or export to HTML** from the note actions menu.
-- **Open with OneType:** double-click a `.md` file in File Explorer on Windows, or use **Open with** and **Share** on Android.
+- **Open with OneType:** double-click a `.md` file in File Explorer on Windows, open it from your file manager on Linux, or use **Open with** and **Share** on Android.
 - **Send notes between devices** over Wi-Fi or a hotspot with a 6-digit code or a QR code.
 - **Duplicate check when receiving:** notes you already have are skipped, and when a note with the same name has different content, OneType shows exactly what changed and lets you choose what to keep.
 - **Auto-import** of `.md` files from the Download folder on Android.
@@ -68,6 +68,9 @@ Download the latest version from the [Releases](https://github.com/Montsyy/onety
 | --- | --- |
 | `OneType_x.y.z_x64-setup.exe` | Windows 10/11, with installer |
 | `OneType-x.y.z-portable.exe` | Windows 10/11, runs without installation |
+| `OneType-x.y.z-amd64.deb` | Linux: Ubuntu 22.04 or later, Debian 12 or later, Linux Mint, and other Debian-based distros (64-bit) |
+| `OneType-x.y.z-x86_64.rpm` | Linux: Fedora, openSUSE, and other RPM-based distros (64-bit) |
+| `OneType-x.y.z-x86_64.AppImage` | Linux: most 64-bit distros, runs without installation |
 | `OneType-x.y.z-arm64.apk` | Android 7.0 or later |
 
 **Windows**
@@ -75,6 +78,13 @@ Download the latest version from the [Releases](https://github.com/Montsyy/onety
 2. If a SmartScreen warning appears, choose **More info**, then **Run anyway**.
 3. To update, run the installer of the new version. Your notes and settings are kept.
 4. The installer also registers OneType for `.md` files, so you can [open them straight from File Explorer](#opening-files-with-onetype). The portable version does not change any file associations.
+
+**Linux**
+1. On Ubuntu, Debian, or Linux Mint, install the `.deb` file with your software center, or run `sudo apt install ./OneType-x.y.z-amd64.deb` in the folder where you saved it.
+2. On Fedora or openSUSE, run `sudo dnf install ./OneType-x.y.z-x86_64.rpm` (or `sudo zypper install` on openSUSE).
+3. For the AppImage, make the file executable with `chmod +x OneType-x.y.z-x86_64.AppImage` (or tick **Allow executing file as program** in its properties), then double-click it. Some distros need the `libfuse2` package to run AppImages.
+4. OneType then appears in your app menu. The `.deb` and `.rpm` packages also add OneType to the **Open with** list for `.md` and `.txt` files.
+5. To update, install the new package the same way, or replace the AppImage with the new one. Your notes and settings are kept.
 
 **Android**
 1. Download the `.apk` file on your phone, then open it.
@@ -199,7 +209,7 @@ Press `Ctrl+F` or the magnifying glass icon in the toolbar to search the open no
 
 Open the **⋯** menu (**Note actions**) in the top bar while a note is open.
 
-- **Print or save as PDF** opens the system print dialog with the note laid out on clean white pages, using the same formatting as the preview. To get a PDF, choose **Microsoft Print to PDF** on Windows or **Save as PDF** on Android as the printer. The shortcut is `Ctrl+P`.
+- **Print or save as PDF** opens the system print dialog with the note laid out on clean white pages, using the same formatting as the preview. To get a PDF, choose **Microsoft Print to PDF** on Windows, **Print to File (PDF)** on Linux, or **Save as PDF** on Android as the printer. The shortcut is `Ctrl+P`.
 - **Export to HTML** saves the note as a single `.html` file that opens in any web browser. Local images are embedded in the file, so you can share it on its own. Choose where to save it in the dialog that appears.
 - `.txt` notes are printed and exported as plain text.
 - Images from the internet are not loaded when printing, just like in the preview. In an exported HTML file they load when the file is opened while online.
@@ -220,6 +230,10 @@ Open the **⋯** menu (**Note actions**) in the top bar while a note is open.
 - If another app is already the default for `.md` files, right-click a `.md` file, choose **Open with**, then **Choose another app**, pick **OneType**, and tick **Always use this app**.
 
 ![A file opened from File Explorer](docs/screenshots/21-open-with.png)
+
+**Linux (.deb and .rpm)**
+- In your file manager, right-click a `.md` or `.txt` file, choose **Open With**, then **OneType**. You can also make OneType the default app for `.md` files there.
+- Files open the same way as on Windows: notes inside your storage folder open from the file list, and files elsewhere open in place with the **External** label. If OneType is already running, the file opens in the same window.
 
 **Android**
 - In your file manager, open a `.md` or `.txt` file and pick **OneType** from the **Open with** list. You can also **Share** files from other apps, such as email attachments or chat downloads, to OneType.
@@ -355,6 +369,7 @@ No. Every feature works offline. Sending notes only uses the local network (Wi-F
 - Make sure both devices are connected to the same Wi-Fi network or hotspot.
 - Public Wi-Fi (cafes, campuses, offices) often blocks communication between devices. Use your home Wi-Fi or a hotspot from one of the phones.
 - On Windows, allow OneType in Windows Firewall for **Private** networks, and make sure your Wi-Fi network profile is **Private**, not **Public**.
+- On Linux, if a firewall such as `ufw` or `firewalld` is turned on, allow incoming connections for OneType on your local network while sending.
 - Try scanning the QR code instead of typing the code, because the QR code contains the sender's address directly.
 
 **The code is rejected or has expired.**

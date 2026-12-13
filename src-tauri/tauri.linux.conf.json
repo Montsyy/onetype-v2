@@ -1,0 +1,32 @@
+{
+  "bundle": {
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "OneType.Markdown",
+        "description": "Markdown Document",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      },
+      {
+        "ext": [
+          "txt"
+        ],
+        "name": "OneType.Text",
+        "description": "Text Document",
+        "role": "Editor",
+        "mimeType": "text/plain"
+      }
+    ],
+    "shortDescription": "Offline Markdown & text editor",
+    "longDescription": "OneType is a fully offline Markdown and text editor that can send notes between devices over the local network."
+  }
+}

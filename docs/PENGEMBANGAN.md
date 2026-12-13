@@ -108,6 +108,7 @@ onetype-v2/
     ├── build.rs
     ├── tauri.conf.json
     ├── tauri.windows.conf.json     asosiasi file .md/.markdown + installer hooks (hanya build Windows)
+    ├── tauri.linux.conf.json       target deb/rpm/AppImage + MimeType text/markdown dan text/plain (hanya build Linux)
     ├── windows/
     │   └── hooks.nsh               hook NSIS: OneType di "Open with" untuk .txt, refresh ikon Explorer
     ├── capabilities/
@@ -144,6 +145,7 @@ Workflow `.github/workflows/build.yml` berjalan saat push ke `main` atau manual 
 | Job | Runner | Hasil (Artifact) |
 |-----|--------|------------------|
 | Windows | `windows-latest` | `OneType-windows`: installer NSIS `OneType_<versi>_x64-setup.exe` + `OneType-<versi>-portable.exe` |
+| Linux | `ubuntu-22.04` | `OneType-linux`: `OneType-<versi>-amd64.deb`, `OneType-<versi>-x86_64.rpm`, `OneType-<versi>-x86_64.AppImage` |
 | Android | `ubuntu-latest` | `OneType-android`: `OneType-<versi>-arm64.apk` (release, sudah ditandatangani) |
 
 ### Tanda tangan APK
@@ -178,6 +180,7 @@ Workflow `.github/workflows/release.yml` (**Actions → Release OneType → Run 
 2. Tulis catatan rilis di `.github/release-notes/v<versi>.md`. Bila file ini tidak ada, catatan dibuat otomatis dari daftar commit.
 3. Jalankan **Build OneType** untuk commit tersebut dan tunggu sampai sukses.
 4. Jalankan **Release OneType** dengan `mode` **publish**, `run_id` dari run build tadi, dan `tag` sesuai versi.
+5. Untuk menambah file Linux ke rilis yang sudah terbit, jalankan **Release OneType** dengan `mode` **add-linux**, `run_id` dari build yang punya artifact `OneType-linux`, dan `tag` rilis tersebut. File `.deb`, `.rpm`, dan `.AppImage` diunggah, `SHA256SUMS.txt` diperbarui, dan catatan rilis diganti dengan isi `.github/release-notes/<tag>.md` bila ada.
 
 Untuk memperbarui catatan rilis yang sudah terbit, ubah file `.github/release-notes/v<versi>.md`, lalu jalankan **Release OneType** dari branch yang berisi perubahan itu dengan `mode` **update-notes** dan `tag` rilisnya. `run_id` tidak diperlukan. Hanya deskripsi rilis yang berubah, sedangkan judul, status pre-release, dan file unduhan tetap.
 
