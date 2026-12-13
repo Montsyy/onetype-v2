@@ -46,7 +46,9 @@ pub fn run() {
             transfer::transfer_start_send,
             transfer::transfer_stop_send,
             transfer::transfer_receive,
-            transfer::transfer_cancel_receive
+            transfer::transfer_cancel_receive,
+            transfer::transfer_resolve,
+            transfer::transfer_discard_pending
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

@@ -36,6 +36,7 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 2. UI pengirim menampilkan QR berisi `{"v":1,"ip","port","token","ips":[...]}` beserta kode pendek dan hitung mundur 10 menit.
 3. Penerima memindai QR (Android, kamera WebView lewat `getUserMedia` dan decoder `jsQR`) **atau** mengetik kode. Dengan QR, penerima langsung menghubungi IP yang tertera. Dengan kode, penerima mencari pengirim lewat mDNS dan UDP broadcast secara paralel lalu mencoba kode ke setiap kandidat.
 4. Penerima mengambil `GET /v1/manifest` dan `GET /v1/files/{id}` dengan header `x-onetype-token`, menyimpan file ke folder tujuan (struktur subfolder ikut dibuat), lalu `POST /v1/done`. Server pengirim langsung mati.
+5. File yang namanya sudah ada di folder tujuan dibandingkan dulu (lihat **Duplikat saat menerima**). Yang isinya berbeda ditahan di memori dan baru ditulis setelah pengguna memilih tindakan lewat `transfer_resolve`.
 
 ## Struktur folder
 
@@ -124,7 +125,8 @@ onetype-v2/
             ├── network.rs          daftar IP lokal, broadcast, filter peer LAN
             ├── discovery.rs        mDNS + UDP responder/browser
             ├── server.rs           server axum pengirim
-            ├── client.rs           penerima: pencarian, unduh, simpan anti-timpa
+            ├── client.rs           penerima: pencarian, unduh, cek duplikat, simpan anti-timpa
+            ├── conflict.rs         normalisasi isi, diff baris dan kata (crate similar), pilihan
             └── tests.rs            uji loopback pengirim-penerima
 ```
 
@@ -209,7 +211,17 @@ Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat da
 
 **Kirim:** tombol **Kirim** di sidebar, menu file **Kirim via LAN**, atau menu folder **Kirim isi folder**. Pilih file (bisa per folder), tekan **Buat kode**, lalu tunjukkan QR atau kode 6 digit ke penerima.
 
-**Terima:** tombol **Terima**, pilih folder tujuan (opsional), lalu ketik kode atau tekan **Pindai QR** (Android). File yang namanya sudah ada tidak ditimpa, melainkan disimpan sebagai `nama 2.md`. Struktur subfolder dari pengirim ikut dibuat di dalam folder tujuan.
+**Terima:** tombol **Terima**, pilih folder tujuan (opsional), lalu ketik kode atau tekan **Pindai QR** (Android). Struktur subfolder dari pengirim ikut dibuat di dalam folder tujuan. File yang namanya sudah ada tidak pernah langsung ditimpa (lihat bagian berikut).
+
+### Duplikat saat menerima
+
+Untuk setiap file masuk, `client::store` mengecek apakah file dengan nama hasil sanitasi sudah ada di folder tujuan.
+
+- **Isi sama:** dibandingkan setelah normalisasi (BOM UTF-8 dibuang, `\r\n` jadi `\n`). File dilewati dan dilaporkan di `ReceiveResult.identical`, jadi tidak muncul `nama 2.md` yang isinya kembar.
+- **Isi berbeda:** file tidak ditulis. `conflict::compare` membuat diff baris (algoritma Patience, batas waktu 500 ms) dengan 3 baris konteks dan penanda kata yang berubah (`iter_inline_changes`). Payload dibatasi 400 baris dan 400 karakter per baris (`truncated`). Data masuk disimpan di `TransferState.pending`, lalu dikirim ke UI sebagai `ReceiveResult.conflicts`.
+- **Pilihan pengguna** (`ConflictReview.svelte` + `DiffView.svelte`): **Pakai versi baru** (`replace`, ditulis atomik lewat file `.onetype-tmp` lalu rename), **Simpan keduanya** (`keepBoth`, lewat `save_unique` jadi `nama 2.md`), atau **Pertahankan punyaku** (`skip`). Tombol **Untuk semua file** mengisi semua pilihan sekaligus, dan **Lanjutkan** aktif setelah setiap file punya pilihan.
+- Menutup dialog sebelum **Lanjutkan** memanggil `transfer_discard_pending`: versi masuk dibuang, file lokal tidak berubah, dan muncul pemberitahuan. Pending juga dikosongkan setiap kali penerimaan baru dimulai.
+- Sebelum menerima dan sebelum menerapkan pilihan, editor menyimpan perubahan yang tertunda (`workspace.flush`). Setelah itu `workspace.refresh` memuat ulang catatan yang sedang terbuka bila isinya diganti.
 
 Keamanan dan batas:
 - Kode berlaku 10 menit, hanya untuk satu penerima (dikunci ke IP penerima pertama), dan sesi berhenti otomatis setelah 10 percobaan kode salah.

@@ -1,4 +1,5 @@
 mod client;
+mod conflict;
 mod discovery;
 mod network;
 mod protocol;
@@ -12,14 +13,15 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::Bytes;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
 
 use crate::error::{AppError, AppResult};
 use crate::i18n::{pick, tr};
 use crate::storage::StorageState;
-use client::{ReceiveEvent, ReceiveRequest, ReceiveResult};
+use client::{PendingFile, ReceiveEvent, ReceiveRequest, ReceiveResult, ReceivedFile};
+use conflict::Resolution;
 use discovery::Advertiser;
 use protocol::{
     normalize_code, sanitize_device_name, ManifestFile, MAX_FILES, MAX_FILE_SIZE, MAX_TOTAL_SIZE,
@@ -47,6 +49,7 @@ struct ReceiveSlot {
 pub struct TransferState {
     send: Mutex<Option<SendSlot>>,
     receive: Mutex<Option<ReceiveSlot>>,
+    pending: Mutex<Vec<PendingFile>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -340,6 +343,7 @@ pub async fn transfer_receive(
     hosts.dedup();
 
     state.cancel_receive();
+    lock(&state.pending).clear();
     let session_id = rand::random::<u64>() >> 11;
     let (cancel, cancel_rx) = watch::channel(false);
     *lock(&state.receive) = Some(ReceiveSlot {
@@ -366,7 +370,91 @@ pub async fn transfer_receive(
     .await;
 
     state.clear_receive(session_id);
-    result
+    let received = result?;
+    *lock(&state.pending) = received.pending;
+    Ok(received.result)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    id: usize,
+    action: Resolution,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Resolved {
+    id: usize,
+    action: Resolution,
+    file: Option<ReceivedFile>,
+    error: Option<String>,
+}
+
+async fn apply(pending: PendingFile, action: Resolution) -> AppResult<Option<ReceivedFile>> {
+    match action {
+        Resolution::Skip => Ok(None),
+        Resolution::KeepBoth => client::save_unique(
+            &pending.root,
+            &pending.folder,
+            &pending.original,
+            &pending.data,
+        )
+        .await
+        .map(Some),
+        Resolution::Replace => {
+            client::replace_file(&pending.target, &pending.data).await?;
+            let name = pending
+                .target
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            Ok(Some(ReceivedFile {
+                name,
+                folder: protocol::sanitize_folder(&pending.folder).join("/"),
+                path: pending.target.to_string_lossy().into_owned(),
+                original: pending.original,
+                size: pending.data.len() as u64,
+            }))
+        }
+    }
+}
+
+pub async fn resolve_pending(pending: Vec<PendingFile>, choices: &[Choice]) -> Vec<Resolved> {
+    let mut resolved = Vec::new();
+    for file in pending {
+        let id = file.id;
+        let action = choices
+            .iter()
+            .find(|choice| choice.id == id)
+            .map(|choice| choice.action)
+            .unwrap_or(Resolution::Skip);
+        let (file, error) = match apply(file, action).await {
+            Ok(file) => (file, None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+        resolved.push(Resolved {
+            id,
+            action,
+            file,
+            error,
+        });
+    }
+    resolved
+}
+
+#[tauri::command]
+pub async fn transfer_resolve(
+    state: State<'_, TransferState>,
+    choices: Vec<Choice>,
+) -> AppResult<Vec<Resolved>> {
+    let pending = std::mem::take(&mut *lock(&state.pending));
+    Ok(resolve_pending(pending, &choices).await)
+}
+
+#[tauri::command]
+pub fn transfer_discard_pending(state: State<'_, TransferState>) {
+    lock(&state.pending).clear();
 }
 
 #[tauri::command]

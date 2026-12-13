@@ -34,6 +34,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Print, save as PDF, or export to HTML** from the note actions menu.
 - **Open with OneType:** double-click a `.md` file in File Explorer on Windows, or use **Open with** and **Share** on Android.
 - **Send notes between devices** over Wi-Fi or a hotspot with a 6-digit code or a QR code.
+- **Duplicate check when receiving:** notes you already have are skipped, and when a note with the same name has different content, OneType shows exactly what changed and lets you choose what to keep.
 - **Auto-import** of `.md` files from the Download folder on Android.
 - **Light and dark themes**, adjustable font size, line numbers, and optional animations.
 - **English and Indonesian**, switchable at any time without restarting.
@@ -236,9 +237,28 @@ The code is valid for **10 minutes** and for **one receiver** only. Press **Crea
   <img src="docs/screenshots/12-android-scan.png" alt="Scanning a QR code on Android" width="260">
 </p>
 
-When the transfer finishes, the received files are listed and you can open them right away. The sender's folder structure is kept. Files whose names already exist are never overwritten. They are saved under a new name instead, such as `note 2.md`.
+When the transfer finishes, the received files are listed and you can open them right away. The sender's folder structure is kept.
 
 ![Notes received successfully](docs/screenshots/06-receive-done.png)
+
+### When a note already exists
+
+Before saving, OneType compares each incoming file with any note of the same name in the same folder.
+
+- **Same content:** the file is skipped, so you don't end up with duplicates. Differences in line endings (Windows and Android) don't count.
+- **Different content:** nothing is overwritten yet. OneType lists these files and shows how many lines were added and removed. Press **Show differences** to see the changed lines, with the changed words highlighted. Red is the version on this device, green is the version from the sender.
+
+For each file, choose one of these, or use **For every file** to choose for all of them at once:
+
+| Choice | What happens |
+| --- | --- |
+| **Use new version** | Your note is replaced with the sender's version. If it is open, the editor reloads it. |
+| **Keep both** | The sender's version is saved as a separate file, such as `note 2.md`. Your note stays as it is. |
+| **Keep mine** | The sender's version is ignored. Your note stays as it is. |
+
+Press **Continue** to apply your choices. The summary then labels each file as **New**, **Already the same**, **Updated**, **Saved as a copy**, or **Kept yours**. If you close the window before pressing **Continue**, the incoming versions of those files are discarded and your notes are left unchanged.
+
+![Choosing what to do with notes that already exist](docs/screenshots/24-receive-conflict.png)
 
 ## Auto-import from the Download folder (Android)
 
@@ -323,6 +343,9 @@ Make sure the **All files access** permission for OneType is turned on in Androi
 
 **Is sending notes secure?**
 Codes are short-lived, work for one receiver only, and the transfer stops automatically after several wrong code attempts. Data is sent unencrypted over the local network, so use this feature on networks you trust, such as your home Wi-Fi or your own hotspot.
+
+**I received a note I already had, but no new file appeared.**
+That's expected. When the incoming note has exactly the same content as the one on your device, OneType skips it instead of making a copy. The summary marks it as **Already the same**.
 
 **Transfer size limits.**
 Up to 100 files per transfer, 10 MB per file, and 50 MB in total. Only `.md` and `.txt` files can be sent.

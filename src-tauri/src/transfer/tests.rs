@@ -96,26 +96,29 @@ async fn transfers_files_over_loopback() {
     let (receive_events, emit) = recorder::<ReceiveEvent>();
     let (_cancel, cancel_rx) = watch::channel(false);
 
-    let result = client::receive(
+    let received = client::receive(
         request(&dir, "123456", Some(running.port), false),
         emit,
         cancel_rx,
     )
     .await
     .unwrap();
+    let result = &received.result;
 
     assert_eq!(result.sender, "Laptop Uji");
     let names: Vec<_> = result.files.iter().map(|f| f.name.as_str()).collect();
-    assert_eq!(names, ["Catatan 2.md", "daftar.txt"]);
+    assert_eq!(names, ["daftar.txt"]);
+    assert_eq!(result.conflicts.len(), 1);
+    let conflict = &result.conflicts[0];
+    assert_eq!(conflict.name, "Catatan.md");
+    assert_eq!((conflict.changes.added, conflict.changes.removed), (3, 1));
+    assert_eq!(received.pending.len(), 1);
     assert_eq!(
         std::fs::read_to_string(dir.join("Catatan.md")).unwrap(),
         "lama"
     );
-    assert_eq!(
-        std::fs::read_to_string(dir.join("Catatan 2.md")).unwrap(),
-        "# Judul\n\nIsi baru"
-    );
-    assert_eq!(result.files[1].folder, "Kuliah/Semester 1");
+    assert!(!dir.join("Catatan 2.md").exists());
+    assert_eq!(result.files[0].folder, "Kuliah/Semester 1");
     assert_eq!(
         std::fs::read_to_string(dir.join("Kuliah").join("Semester 1").join("daftar.txt")).unwrap(),
         "satu\ndua"
@@ -327,6 +330,97 @@ async fn save_unique_never_overwrites() {
     assert_eq!(
         std::fs::read_to_string(dir.join("Rahasia.md")).unwrap(),
         "1"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn skips_identical_and_resolves_conflicts() {
+    let dir = temp_dir("dupes");
+    std::fs::create_dir_all(dir.join("Kuliah")).unwrap();
+    std::fs::write(dir.join("Sama.md"), "satu\r\ndua\r\n").unwrap();
+    std::fs::write(dir.join("Ganti.md"), "versi lama\n").unwrap();
+    std::fs::write(dir.join("Kuliah").join("Dua.txt"), "punyaku\n").unwrap();
+    std::fs::write(dir.join("Lewati.md"), "tetap\n").unwrap();
+    let (running, _) = start_sender(
+        &[
+            ("Sama.md", "satu\ndua\n"),
+            ("Ganti.md", "versi baru\n"),
+            ("Kuliah/Dua.txt", "punyamu\n"),
+            ("Lewati.md", "berubah\n"),
+            ("Baru.md", "baru"),
+        ],
+        "654321",
+        Duration::from_secs(30),
+    )
+    .await;
+    let (_events, emit) = recorder::<ReceiveEvent>();
+    let (_cancel, cancel_rx) = watch::channel(false);
+    let received = client::receive(
+        request(&dir, "654321", Some(running.port), false),
+        emit,
+        cancel_rx,
+    )
+    .await
+    .unwrap();
+    let result = &received.result;
+    let names =
+        |files: &[client::ReceivedFile]| files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&result.files), ["Baru.md"]);
+    assert_eq!(names(&result.identical), ["Sama.md"]);
+    let conflicts: Vec<_> = result
+        .conflicts
+        .iter()
+        .map(|c| (c.id, c.name.as_str(), c.folder.as_str()))
+        .collect();
+    assert_eq!(
+        conflicts,
+        [
+            (0, "Ganti.md", ""),
+            (1, "Dua.txt", "Kuliah"),
+            (2, "Lewati.md", "")
+        ]
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Sama.md")).unwrap(),
+        "satu\r\ndua\r\n"
+    );
+    let reason = tokio::time::timeout(Duration::from_secs(5), running.done)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reason, StopReason::Completed(5));
+
+    let choices: Vec<super::Choice> = serde_json::from_str(
+        r#"[{"id":0,"action":"replace"},{"id":1,"action":"keepBoth"},{"id":2,"action":"skip"}]"#,
+    )
+    .unwrap();
+    let resolved = super::resolve_pending(received.pending, &choices).await;
+    let summary = serde_json::to_value(&resolved).unwrap();
+    assert_eq!(summary[0]["action"], "replace");
+    assert_eq!(summary[0]["file"]["name"], "Ganti.md");
+    assert_eq!(summary[1]["file"]["name"], "Dua 2.txt");
+    assert_eq!(summary[1]["file"]["folder"], "Kuliah");
+    assert!(summary[2]["file"].is_null());
+    assert!(resolved
+        .iter()
+        .all(|r| serde_json::to_value(r).unwrap()["error"].is_null()));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Ganti.md")).unwrap(),
+        "versi baru\n"
+    );
+    assert!(!dir.join("Ganti.md.onetype-tmp").exists());
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Kuliah").join("Dua.txt")).unwrap(),
+        "punyaku\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Kuliah").join("Dua 2.txt")).unwrap(),
+        "punyamu\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Lewati.md")).unwrap(),
+        "tetap\n"
     );
     std::fs::remove_dir_all(dir).ok();
 }

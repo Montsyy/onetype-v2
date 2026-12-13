@@ -10,6 +10,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, watch};
 use tokio::task::{JoinHandle, JoinSet};
 
+use super::conflict::{self, Conflict};
 use super::discovery;
 use super::protocol::{
     sanitize_file_name, sanitize_folder, DoneBody, Manifest, MAX_FILES, MAX_FILE_SIZE,
@@ -57,6 +58,38 @@ pub struct ReceivedFile {
 pub struct ReceiveResult {
     pub sender: String,
     pub files: Vec<ReceivedFile>,
+    pub identical: Vec<ReceivedFile>,
+    pub conflicts: Vec<Conflict>,
+}
+
+#[derive(Debug)]
+pub struct PendingFile {
+    pub id: usize,
+    pub root: PathBuf,
+    pub folder: String,
+    pub original: String,
+    pub target: PathBuf,
+    pub data: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct Received {
+    pub result: ReceiveResult,
+    pub pending: Vec<PendingFile>,
+}
+
+#[derive(Default)]
+struct Collected {
+    saved: Vec<ReceivedFile>,
+    identical: Vec<ReceivedFile>,
+    conflicts: Vec<Conflict>,
+    pending: Vec<PendingFile>,
+}
+
+impl Collected {
+    fn handled(&self) -> usize {
+        self.saved.len() + self.identical.len() + self.conflicts.len()
+    }
 }
 
 pub struct ReceiveRequest {
@@ -256,20 +289,46 @@ fn validate_manifest(manifest: &Manifest) -> AppResult<()> {
     Ok(())
 }
 
+struct Destination {
+    dir: PathBuf,
+    parts: Vec<String>,
+    clean: String,
+}
+
+fn destination(root: &Path, folder: &str, original: &str) -> Destination {
+    let parts = sanitize_folder(folder);
+    let dir = parts
+        .iter()
+        .fold(root.to_path_buf(), |path, part| path.join(part));
+    Destination {
+        dir,
+        parts,
+        clean: sanitize_file_name(original),
+    }
+}
+
+fn modified_millis(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default()
+}
+
 pub async fn save_unique(
     root: &Path,
     folder: &str,
     original: &str,
     data: &[u8],
 ) -> AppResult<ReceivedFile> {
-    let parts = sanitize_folder(folder);
-    let dir = parts
-        .iter()
-        .fold(root.to_path_buf(), |path, part| path.join(part));
+    write_unique(destination(root, folder, original), original, data).await
+}
+
+async fn write_unique(target: Destination, original: &str, data: &[u8]) -> AppResult<ReceivedFile> {
+    let Destination { dir, parts, clean } = target;
     if !parts.is_empty() {
         tokio::fs::create_dir_all(&dir).await?;
     }
-    let clean = sanitize_file_name(original);
     let (base, ext) = clean.rsplit_once('.').unwrap_or((clean.as_str(), "txt"));
     for attempt in 1..=999u32 {
         let name = if attempt == 1 {
@@ -313,12 +372,103 @@ pub async fn save_unique(
     )))
 }
 
+pub async fn replace_file(target: &Path, data: &[u8]) -> AppResult<()> {
+    let mut temp = target.as_os_str().to_owned();
+    temp.push(".onetype-tmp");
+    let temp = PathBuf::from(temp);
+    let written = async {
+        let mut file = tokio::fs::File::create(&temp).await?;
+        file.write_all(data).await?;
+        file.flush().await?;
+        file.sync_all().await?;
+        drop(file);
+        tokio::fs::rename(&temp, target).await
+    }
+    .await;
+    if let Err(error) = written {
+        let _ = tokio::fs::remove_file(&temp).await;
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+async fn store(
+    request: &ReceiveRequest,
+    folder: &str,
+    original: &str,
+    data: Vec<u8>,
+    collected: &mut Collected,
+) -> AppResult<String> {
+    let target = destination(&request.dir, folder, original);
+    let path = target.dir.join(&target.clean);
+    let existing = match tokio::fs::metadata(&path).await {
+        Ok(meta) if meta.is_file() => Some(meta),
+        _ => None,
+    };
+    let Some(meta) = existing else {
+        let stored = write_unique(target, original, &data).await?;
+        let name = stored.name.clone();
+        collected.saved.push(stored);
+        return Ok(name);
+    };
+
+    let name = target.clean.clone();
+    let folder_rel = target.parts.join("/");
+    let path_text = path.to_string_lossy().into_owned();
+    let current = if meta.len() <= MAX_FILE_SIZE {
+        tokio::fs::read(&path).await.ok()
+    } else {
+        None
+    };
+    if current
+        .as_deref()
+        .is_some_and(|current| conflict::same_content(current, &data))
+    {
+        collected.identical.push(ReceivedFile {
+            name: name.clone(),
+            folder: folder_rel,
+            path: path_text,
+            original: original.to_string(),
+            size: meta.len(),
+        });
+        return Ok(name);
+    }
+
+    let changes = match &current {
+        Some(current) => {
+            conflict::compare(&conflict::normalize(current), &conflict::normalize(&data))
+        }
+        None => conflict::unavailable(),
+    };
+    let id = collected.conflicts.len();
+    collected.conflicts.push(Conflict {
+        id,
+        name: name.clone(),
+        folder: folder_rel.clone(),
+        path: path_text,
+        original: original.to_string(),
+        existing_size: meta.len(),
+        existing_modified: modified_millis(&meta),
+        incoming_size: data.len() as u64,
+        changes,
+    });
+    collected.pending.push(PendingFile {
+        id,
+        root: request.dir.clone(),
+        folder: folder.to_string(),
+        original: original.to_string(),
+        target: path,
+        data,
+    });
+    Ok(name)
+}
+
 async fn download(
     client: &Client,
     request: &ReceiveRequest,
     found: &Found,
     emit: &Emit<ReceiveEvent>,
-    saved: &mut Vec<ReceivedFile>,
+    collected: &mut Collected,
 ) -> AppResult<()> {
     let total = found.manifest.files.len();
     let sender = Some(found.manifest.sender.clone());
@@ -351,21 +501,20 @@ async fn download(
                 "\"{name}\" was not received completely."
             )));
         }
-        let stored = save_unique(&request.dir, &file.folder, &file.name, &data).await?;
+        let stored = store(request, &file.folder, &file.name, data, collected).await?;
         emit(ReceiveEvent {
             session_id: request.session_id,
             state: ReceiveState::Receiving,
             sender: sender.clone(),
-            received: saved.len() + 1,
+            received: collected.handled(),
             total,
-            file: Some(stored.name.clone()),
+            file: Some(stored),
         });
-        saved.push(stored);
     }
     Ok(())
 }
 
-async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<ReceiveResult> {
+async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<Received> {
     let client = http_client()?;
     emit(ReceiveEvent {
         session_id: request.session_id,
@@ -388,12 +537,12 @@ async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<R
         file: None,
     });
 
-    let mut saved = Vec::new();
-    if let Err(error) = download(&client, request, &found, emit, &mut saved).await {
-        if saved.is_empty() {
+    let mut collected = Collected::default();
+    if let Err(error) = download(&client, request, &found, emit, &mut collected).await {
+        if collected.saved.is_empty() {
             return Err(error);
         }
-        let count = saved.len();
+        let count = collected.saved.len();
         return Err(AppError::transfer(tr!(
             "{error} {count} dari {total} file sudah tersimpan.",
             "{error} {count} of {total} files were saved."
@@ -405,7 +554,7 @@ async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<R
         .header(TOKEN_HEADER, &request.code)
         .timeout(PROBE_TIMEOUT)
         .json(&DoneBody {
-            received: saved.len(),
+            received: collected.handled(),
         })
         .send()
         .await;
@@ -414,14 +563,19 @@ async fn run(request: &ReceiveRequest, emit: &Emit<ReceiveEvent>) -> AppResult<R
         session_id: request.session_id,
         state: ReceiveState::Completed,
         sender: Some(found.manifest.sender.clone()),
-        received: saved.len(),
+        received: collected.handled(),
         total,
         file: None,
     });
 
-    Ok(ReceiveResult {
-        sender: found.manifest.sender,
-        files: saved,
+    Ok(Received {
+        result: ReceiveResult {
+            sender: found.manifest.sender,
+            files: collected.saved,
+            identical: collected.identical,
+            conflicts: collected.conflicts,
+        },
+        pending: collected.pending,
     })
 }
 
@@ -429,7 +583,7 @@ pub async fn receive(
     request: ReceiveRequest,
     emit: Emit<ReceiveEvent>,
     mut cancel: watch::Receiver<bool>,
-) -> AppResult<ReceiveResult> {
+) -> AppResult<Received> {
     tokio::select! {
         result = run(&request, &emit) => result,
         _ = cancel.wait_for(|cancelled| *cancelled) => Err(AppError::Cancelled),
