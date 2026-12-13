@@ -18,6 +18,9 @@
   import { fade, scale, sheet, slide } from "../motion";
   import { isAndroid } from "../platform";
   import { workspace } from "../stores/workspace.svelte";
+  import { sendToPeer, type TrustedDevice } from "../api/peers";
+  import { peers } from "../stores/peers.svelte";
+  import { toasts } from "../stores/toast.svelte";
   import Icon from "./Icon.svelte";
 
   let { initialPaths = [], onclose }: { initialPaths?: string[]; onclose: () => void } = $props();
@@ -110,6 +113,27 @@
     }
   }
 
+  let sendingTo = $state<string | null>(null);
+
+  async function sendTrusted(device: TrustedDevice) {
+    if (selected.size === 0 || sendingTo || phase === "starting") return;
+    error = null;
+    sendingTo = device.id;
+    try {
+      if (!(await workspace.flush())) throw new Error(t("send.saveFailed"));
+      const summary = await sendToPeer(
+        device.id,
+        chosen.map((note) => note.path),
+      );
+      toasts.show(t("devices.sent", { count: summary.saved + summary.same, name: device.name }), "success");
+      onclose();
+    } catch (problem) {
+      error = errorMessage(problem);
+    } finally {
+      sendingTo = null;
+    }
+  }
+
   function close() {
     if (phase === "waiting" || phase === "starting") {
       phase = "finished";
@@ -199,6 +223,27 @@
           <p class="px-2 py-8 text-center text-sm text-zinc-500">{t("send.empty")}</p>
         {/each}
       </div>
+
+      {#if peers.devices.length}
+        <div class="border-t border-zinc-200 px-5 py-3 dark:border-zinc-800" data-testid="send-trusted">
+          <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-300">{t("devices.sendTitle")}</p>
+          <p class="mb-2 text-[11px] text-zinc-500">{t("devices.sendHint")}</p>
+          <div class="flex flex-wrap gap-1.5">
+            {#each peers.devices as device (device.id)}
+              <button
+                type="button"
+                class="ot-press flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                disabled={chosen.length === 0 || sendingTo !== null || phase === "starting"}
+                data-testid="send-trusted-device"
+                onclick={() => sendTrusted(device)}
+              >
+                <Icon name={sendingTo === device.id ? "sync" : "devices"} class="h-3.5 w-3.5 {sendingTo === device.id ? 'animate-spin' : ''}" />
+                {device.name}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       {#if error}
         <p class="mx-5 mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300" transition:slide>

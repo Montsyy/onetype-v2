@@ -796,7 +796,7 @@ async fn plan_sync(inner: &Arc<Inner>, id: String) -> AppResult<SyncPreview> {
         let meta = std::fs::metadata(&local_path).ok();
         let (folder, name) = split_rel(&rel);
         let changes = if note_extension(&name).is_some() {
-            conflict::compare(&conflict::normalize(&theirs), &conflict::normalize(&mine))
+            conflict::compare(&conflict::normalize(&mine), &conflict::normalize(&theirs))
         } else {
             conflict::unavailable()
         };
@@ -854,7 +854,6 @@ pub struct SyncSummary {
     pub pushed: usize,
     pub deleted: usize,
     pub copies: usize,
-    pub skipped: usize,
     pub failed: usize,
 }
 
@@ -1029,8 +1028,9 @@ async fn apply_sync(
         let result: AppResult<()> = async {
             match action {
                 Resolution::Skip => {
-                    summary.skipped += 1;
-                    keep_old(&mut base, rel);
+                    let hash = applier.push(rel).await?;
+                    base.insert(rel.clone(), hash);
+                    summary.pushed += 1;
                 }
                 Resolution::Replace => {
                     let hash = sha256_hex(theirs);

@@ -42,6 +42,8 @@
   import Toasts from "./lib/components/Toasts.svelte";
   import MoveReviewDialog from "./lib/components/MoveReviewDialog.svelte";
   import TrashDialog from "./lib/components/TrashDialog.svelte";
+  import DevicesDialog from "./lib/components/DevicesDialog.svelte";
+  import { peers } from "./lib/stores/peers.svelte";
   import HistoryDialog from "./lib/components/HistoryDialog.svelte";
   import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
   import { moveReview } from "./lib/stores/moveReview.svelte";
@@ -56,6 +58,7 @@
     | { type: "receive" }
     | { type: "about"; tab: AboutTab }
     | { type: "trash" }
+    | { type: "devices" }
     | { type: "history" };
 
   let booting = $state(true);
@@ -88,6 +91,7 @@
   );
 
   const libraryLinks = $derived<LibraryLink[]>([
+    { icon: "devices", label: t("devices.open"), testid: "open-devices", run: () => (dialog = { type: "devices" }) },
     { icon: "trash", label: t("trash.open"), testid: "open-trash", run: () => (dialog = { type: "trash" }) },
     { icon: "archive", label: t("backup.export"), testid: "backup-export", run: () => void runBackupExport() },
     { icon: "download", label: t("backup.import"), testid: "backup-import", run: () => void runBackupImport() },
@@ -279,6 +283,7 @@
     }
 
     let unlistenClose: (() => void) | undefined;
+    let stopPeers: (() => void) | undefined;
     if (!isAndroid) {
       getCurrentWindow()
         .onCloseRequested(async () => {
@@ -310,6 +315,7 @@
       }
       startOpenWith(onNoteOpened);
       void importer.run();
+      stopPeers = await peers.start();
     })();
 
     return () => {
@@ -323,6 +329,7 @@
       offOpenRequest();
       unlistenOpen?.();
       unlistenClose?.();
+      stopPeers?.();
     };
   });
 </script>
@@ -586,6 +593,8 @@
   <AboutDialog initialTab={dialog.tab} onclose={() => (dialog = null)} />
 {:else if dialog?.type === "trash"}
   <TrashDialog onclose={() => (dialog = null)} />
+{:else if dialog?.type === "devices"}
+  <DevicesDialog onclose={() => (dialog = null)} />
 {:else if dialog?.type === "history"}
   <HistoryDialog onclose={() => (dialog = null)} />
 {/if}

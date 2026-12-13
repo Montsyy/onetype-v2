@@ -12,7 +12,7 @@
     identical?: boolean;
   }
 
-  export type ReviewMode = "receive" | "move";
+  export type ReviewMode = "receive" | "move" | "sync";
 </script>
 
 <script lang="ts">
@@ -51,12 +51,25 @@
     { value: "keepBoth", label: "conflict.keepBoth", hint: "moveConflict.keepBothHint" },
     { value: "skip", label: "moveConflict.skip", hint: "moveConflict.skipHint" },
   ];
+  const syncActions: Action[] = [
+    { value: "replace", label: "syncConflict.useTheirs", hint: "syncConflict.useTheirsHint" },
+    { value: "keepBoth", label: "conflict.keepBoth", hint: "syncConflict.keepBothHint" },
+    { value: "skip", label: "conflict.skip", hint: "syncConflict.keepMineHint" },
+  ];
   const removeCopy: Action = { value: "replace", label: "moveConflict.removeCopy", hint: "moveConflict.removeCopyHint" };
 
-  const allActions = $derived(mode === "receive" ? receiveActions : moveActions);
+  const allActions = $derived(mode === "receive" ? receiveActions : mode === "sync" ? syncActions : moveActions);
   const differing = $derived(items.filter((item) => !item.identical).length);
   const text = $derived(
-    mode === "receive"
+    mode === "sync"
+      ? {
+          title: t("syncConflict.title", { count: items.length }),
+          intro: t("syncConflict.intro", { sender }),
+          mine: t("conflict.legendMine"),
+          theirs: t("conflict.legendIncoming", { sender }),
+          sizes: "conflict.sizes" as MessageKey,
+        }
+      : mode === "receive"
       ? {
           title: t("conflict.title", { count: items.length }),
           intro: t("conflict.intro", { sender }),
