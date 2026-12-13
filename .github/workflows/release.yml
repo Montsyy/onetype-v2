@@ -4,14 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: publish menerbitkan rilis baru, update-notes memperbarui catatan rilis yang sudah terbit
+        description: publish menerbitkan rilis baru, update-notes memperbarui catatan rilis yang sudah terbit, add-linux menambah file Linux ke rilis yang sudah terbit
         type: choice
         options:
           - publish
           - update-notes
+          - add-linux
         default: publish
       run_id:
-        description: ID run "Build OneType" yang artifact-nya akan dirilis (khusus publish)
+        description: ID run "Build OneType" yang artifact-nya akan dirilis (publish dan add-linux)
         required: false
       tag:
         description: Nama tag rilis, contoh v0.1.0
@@ -88,7 +89,7 @@ jobs:
           set -euo pipefail
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D artifacts
           mkdir -p release
-          find artifacts -type f \( -name '*.apk' -o -name '*.exe' \) -exec cp {} release/ \;
+          find artifacts -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} release/ \;
           if ! ls release/*.apk > /dev/null 2>&1 || ! ls release/*.exe > /dev/null 2>&1; then
             echo "::error::Artifact APK atau EXE tidak ditemukan pada run ${RUN_ID}"
             find artifacts -type f
@@ -149,3 +150,76 @@ jobs:
           fi
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file "$notes"
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,name,isPrerelease,isDraft --jq '.url, .name, "prerelease=\(.isPrerelease) draft=\(.isDraft)"'
+
+  linux:
+    name: Add Linux files to release
+    if: inputs.mode == 'add-linux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate build run and release
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::run_id wajib diisi angka untuk mode add-linux"
+            exit 1
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag harus berformat vX.Y.Z"
+            exit 1
+          fi
+          info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" --jq '[.name, .status, .conclusion] | @tsv')
+          IFS=$'\t' read -r name status conclusion <<< "$info"
+          if [ "$name" != "Build OneType" ] || [ "$status" != "completed" ] || [ "$conclusion" != "success" ]; then
+            echo "::error::Run ${RUN_ID} bukan build OneType yang sukses (${name}, ${status}, ${conclusion})"
+            exit 1
+          fi
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Rilis ${TAG} belum ada. Terbitkan dulu dengan mode publish"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download Linux files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n OneType-linux -D linux
+          for file in "OneType-${version}-amd64.deb" "OneType-${version}-x86_64.rpm" "OneType-${version}-x86_64.AppImage"; do
+            if [ ! -f "linux/${file}" ]; then
+              echo "::error::${file} tidak ditemukan pada run ${RUN_ID}"
+              ls -la linux
+              exit 1
+            fi
+          done
+          mkdir -p sums
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D sums
+          (cd linux && sha256sum *) > linux.sums
+          grep -v -E '\.(deb|rpm|AppImage)$' sums/SHA256SUMS.txt > sums/merged.txt || true
+          cat linux.sums >> sums/merged.txt
+          mv sums/merged.txt sums/SHA256SUMS.txt
+          cat sums/SHA256SUMS.txt
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" linux/* sums/SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          notes=".github/release-notes/${TAG}.md"
+          if [ -s "$notes" ]; then
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file "$notes"
+          fi
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'

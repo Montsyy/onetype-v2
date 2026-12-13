@@ -66,6 +66,62 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  linux:
+    name: Linux (.deb, .rpm, .AppImage)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: linux
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tauri app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx tauri build --ci
+
+      - name: Collect artifacts
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p dist-linux
+          BUNDLE=src-tauri/target/release/bundle
+          cp "$BUNDLE"/deb/*.deb "dist-linux/OneType-${VERSION}-amd64.deb"
+          cp "$BUNDLE"/rpm/*.rpm "dist-linux/OneType-${VERSION}-x86_64.rpm"
+          cp "$BUNDLE"/appimage/*.AppImage "dist-linux/OneType-${VERSION}-x86_64.AppImage"
+          chmod +x dist-linux/*.AppImage
+          ls -la dist-linux
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OneType-linux
+          path: dist-linux/*
+          if-no-files-found: error
+          retention-days: 30
+
   android:
     name: Android (.apk)
     runs-on: ubuntu-latest
