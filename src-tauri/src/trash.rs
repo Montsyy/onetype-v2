@@ -147,7 +147,7 @@ pub fn list(root: &Path, now: u64) -> Vec<TrashItem> {
         }
         items.push(item);
     }
-    items.sort_by(|a, b| b.deleted.cmp(&a.deleted));
+    items.sort_by_key(|item| std::cmp::Reverse(item.deleted));
     items
 }
 

@@ -400,4 +400,10 @@ export const en: Messages = {
   "history.restored": "The version from {time} was restored. The previous content was saved to the history too.",
   "history.same": "This version is the same as the current content.",
   "history.versions": "{count} {count:version|versions}",
+  "search.byName": "File names",
+  "search.inNotes": "Inside notes",
+  "search.count": "{count} {count:note|notes}",
+  "search.countMore": "{count}+ notes",
+  "search.moreInNote": "{count} more {count:match|matches}",
+  "search.searching": "Searching inside notes…",
 };

@@ -3,6 +3,9 @@
   import { NoteEditor } from "../editor/codemirror";
   import { runFormat, type FormatAction } from "../editor/commands";
   import { registerEditor } from "../editor/active";
+  import { EditorSelection } from "@codemirror/state";
+  import { EditorView } from "@codemirror/view";
+  import { jump } from "../stores/jump.svelte";
   import { t, type MessageKey } from "../i18n/i18n.svelte";
   import { animateIn } from "../motion";
   import { settings } from "../stores/settings.svelte";
@@ -84,6 +87,25 @@
       { opacity: 0, transform: "translateY(6px)" },
       { opacity: 1, transform: "none" },
     ]);
+  });
+
+  $effect(() => {
+    const request = jump.request;
+    const path = workspace.active?.path;
+    if (!editor || !request || !path || request.path !== path || workspace.docVersion !== loadedVersion) return;
+    const taken = untrack(() => jump.take(path));
+    if (!taken) return;
+    const view = editor.view;
+    const doc = view.state.doc;
+    const target = doc.line(Math.min(Math.max(1, taken.line), doc.lines));
+    const offset = Array.from(target.text).slice(0, Math.max(0, taken.column - 1)).join("").length;
+    const from = Math.min(target.from + offset, target.to);
+    const to = Math.min(from + taken.length, target.to);
+    view.dispatch({
+      selection: EditorSelection.single(from, to),
+      effects: EditorView.scrollIntoView(from, { y: "center" }),
+    });
+    view.focus();
   });
 
   $effect(() => editor?.setKind(kind));

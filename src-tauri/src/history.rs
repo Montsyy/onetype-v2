@@ -58,7 +58,7 @@ fn versions_in(dir: &Path) -> Vec<Version> {
             Some(Version { id, size })
         })
         .collect();
-    list.sort_by(|a, b| b.id.cmp(&a.id));
+    list.sort_by_key(|version| std::cmp::Reverse(version.id));
     list
 }
 
@@ -102,7 +102,7 @@ pub fn capture_at(root: &Path, path: &str, now: u64, force: bool) -> AppResult<b
     }
     fs::create_dir_all(&dir)?;
     let meta = serde_json::to_vec(&Meta { rel }).unwrap_or_default();
-    fs::write(dir.join("meta.json"), meta)?;
+    library::write_atomic(&dir.join("meta.json"), &meta)?;
     let id = versions
         .first()
         .map_or(now, |latest| now.max(latest.id + 1));

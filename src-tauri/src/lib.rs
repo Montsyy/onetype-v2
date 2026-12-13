@@ -5,6 +5,7 @@ mod import;
 mod library;
 mod open;
 mod relocate;
+mod search;
 mod storage;
 mod transfer;
 mod trash;
@@ -64,7 +65,8 @@ pub fn run() {
             history::history_list,
             history::history_read,
             history::history_compare,
-            history::history_rename
+            history::history_rename,
+            search::notes_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

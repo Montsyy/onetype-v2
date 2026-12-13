@@ -15,6 +15,8 @@
   import { confirmation } from "../stores/confirm.svelte";
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
+  import { jump } from "../stores/jump.svelte";
+  import { searchNotes, type LineMatch, type SearchHit } from "../api/search";
   import Icon, { type IconName } from "./Icon.svelte";
   import { dragName, dragSource, TreeDrag, type DragItem } from "./treeDrag.svelte";
 
@@ -43,6 +45,52 @@
   let menuFor = $state<string | null>(null);
 
   const searching = $derived(workspace.query.trim().length > 0);
+  let contentHits = $state<SearchHit[]>([]);
+  let contentTruncated = $state(false);
+  let contentLoading = $state(false);
+  let searchTicket = 0;
+
+  $effect(() => {
+    const query = workspace.query.trim();
+    void workspace.notes;
+    const ticket = ++searchTicket;
+    if (query.length < 2) {
+      contentHits = [];
+      contentTruncated = false;
+      contentLoading = false;
+      return;
+    }
+    contentLoading = true;
+    const timer = setTimeout(() => {
+      searchNotes(query)
+        .then((result) => {
+          if (ticket !== searchTicket) return;
+          contentHits = result.hits;
+          contentTruncated = result.truncated;
+        })
+        .catch(() => {
+          if (ticket !== searchTicket) return;
+          contentHits = [];
+          contentTruncated = false;
+        })
+        .finally(() => {
+          if (ticket === searchTicket) contentLoading = false;
+        });
+    }, 250);
+    return () => clearTimeout(timer);
+  });
+
+  async function openMatch(hit: SearchHit, match: LineMatch | null) {
+    menuFor = null;
+    const note = workspace.notes.find((item) => item.path === hit.path);
+    if (!note) return;
+    if (!(await workspace.open(note))) return;
+    if (match) {
+      if (settings.viewMode === "preview") void settings.update("viewMode", "edit");
+      jump.to({ path: hit.path, line: match.line, column: match.column, length: Array.from(match.matched).length });
+    }
+    onopened();
+  }
   const isEmpty = $derived(workspace.notes.length === 0 && workspace.folders.length === 0);
   const rootFolders = $derived(workspace.folderChildren.get("") ?? []);
   const rootNotes = $derived(workspace.noteChildren.get("") ?? []);
@@ -430,11 +478,67 @@
     {@attach drag.attach}
   >
     {#if searching}
+      {#if workspace.visibleNotes.length > 0}
+        <li class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase" role="none">
+          {t("search.byName")}
+        </li>
+      {/if}
       {#each workspace.visibleNotes as note (note.path)}
         {@render noteRow(note, 0, true)}
-      {:else}
-        <li class="px-3 py-8 text-center text-sm text-zinc-500" in:fade>{t("sidebar.noMatch")}</li>
       {/each}
+      {#if contentHits.length > 0}
+        <li
+          class="flex items-center gap-2 px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase"
+          role="none"
+          data-testid="content-heading"
+        >
+          <span class="flex-1">{t("search.inNotes")}</span>
+          <span class="font-normal normal-case tabular-nums">
+            {contentTruncated ? t("search.countMore", { count: contentHits.length }) : t("search.count", { count: contentHits.length })}
+          </span>
+        </li>
+        {#each contentHits as hit (hit.path)}
+          <li role="none" class="mb-1" data-testid="content-hit" in:fade={{ duration: 120 }}>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-3 pt-1.5 pb-0.5 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70"
+              onclick={() => openMatch(hit, hit.matches[0] ?? null)}
+            >
+              <Icon name={hit.name.toLowerCase().endsWith(".txt") ? "file" : "markdown"} class="h-4 w-4 shrink-0 text-sky-600" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{hit.name}</span>
+                {#if hit.folder}
+                  <span class="block truncate text-[11px] text-zinc-500">{hit.folder}</span>
+                {/if}
+              </span>
+              <span class="shrink-0 rounded-full bg-zinc-200 px-1.5 text-[11px] text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
+                {hit.total}
+              </span>
+            </button>
+            {#each hit.matches as match (match.line + ":" + match.column)}
+              <button
+                type="button"
+                class="flex w-full items-baseline gap-2 rounded-md py-0.5 pr-3 pl-9 text-left text-xs text-zinc-600 hover:bg-zinc-200/60 dark:text-zinc-400 dark:hover:bg-zinc-800/70"
+                data-testid="content-match"
+                onclick={() => openMatch(hit, match)}
+              >
+                <span class="w-7 shrink-0 text-right text-[10px] text-zinc-400 tabular-nums">{match.line}</span>
+                <span class="min-w-0 flex-1 truncate">{match.before}<mark
+                    class="rounded-sm bg-amber-200 px-0.5 text-zinc-900 dark:bg-amber-500/40 dark:text-amber-50">{match.matched}</mark
+                  >{match.after}</span>
+              </button>
+            {/each}
+            {#if hit.total > hit.matches.length}
+              <p class="pl-9 text-[11px] text-zinc-400">{t("search.moreInNote", { count: hit.total - hit.matches.length })}</p>
+            {/if}
+          </li>
+        {/each}
+      {/if}
+      {#if workspace.visibleNotes.length === 0 && contentHits.length === 0}
+        <li class="px-3 py-8 text-center text-sm text-zinc-500" in:fade>
+          {contentLoading ? t("search.searching") : t("sidebar.noMatch")}
+        </li>
+      {/if}
     {:else if isEmpty}
       <li class="px-3 py-8 text-center text-sm text-zinc-500" in:fade>
         {workspace.loading ? t("common.loading") : t("sidebar.empty")}

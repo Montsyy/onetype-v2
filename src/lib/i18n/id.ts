@@ -401,6 +401,12 @@ export const id = {
   "history.restored": "Versi {time} dipulihkan. Isi sebelumnya ikut tersimpan di riwayat.",
   "history.same": "Versi ini sama dengan isi sekarang.",
   "history.versions": "{count} versi",
+  "search.byName": "Nama file",
+  "search.inNotes": "Di dalam catatan",
+  "search.count": "{count} catatan",
+  "search.countMore": "{count}+ catatan",
+  "search.moreInNote": "{count} kecocokan lain",
+  "search.searching": "Mencari di dalam catatan…",
 };
 
 export type Messages = typeof id;
