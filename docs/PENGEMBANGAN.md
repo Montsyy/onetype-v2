@@ -14,13 +14,14 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 │  stores/*.svelte.ts ── plugin-store (settings.json: folder, tema, folder terbuka, auto-import)
 │        │                         │                                  │                       │
 │  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file/folder)   getUserMedia + jsQR │
-│  window.OneTypeAndroid (bridge Kotlin: SAF, izin, MulticastLock, nama perangkat)          │
+│  window.OneTypeAndroid (bridge Kotlin: SAF, izin, MulticastLock, cetak, intent Buka dengan)│
 └────────────────────────────────────────────┬──────────────────────────────────────────────┘
                                              │ invoke / event (IPC)
 ┌────────────────────────────────────────────┴──────────────────────────────────────────────┐
 │ Rust core (src-tauri)                                                                      │
 │  storage::   storage_activate (validasi + fs scope), storage_scan (pohon folder rekursif)  │
 │  import::    import_md_from_downloads (Android: Download -> folder aktif, no-op di Windows)│
+│  open::      take_pending_opens (argv & single-instance Windows, scope fs/asset per file)  │
 │  transfer::  protocol.rs   kode 6 digit, sanitasi nama file/folder, batas ukuran           │
 │              network.rs    if-addrs + local-ip-address, skor antarmuka Wi-Fi/LAN          │
 │              server.rs     axum + tokio, HTTP sementara di 0.0.0.0:<port acak>             │
@@ -53,7 +54,7 @@ onetype-v2/
 ├── svelte.config.js
 ├── tsconfig.json
 ├── scripts/
-│   └── patch-android.mjs           injeksi izin AndroidManifest, MainActivity, proguard, ikon
+│   └── patch-android.mjs           injeksi izin & intent filter AndroidManifest, MainActivity, proguard, ikon
 ├── src/                            frontend
 │   ├── main.ts
 │   ├── App.svelte                  layout, siklus hidup app, dialog, shortcut
@@ -63,6 +64,8 @@ onetype-v2/
 │       ├── errors.ts               normalisasi error Rust/plugin ke pesan ramah
 │       ├── format.ts               waktu relatif & ukuran file (mengikuti bahasa aktif)
 │       ├── motion.ts               transisi Svelte & View Transitions yang mengikuti pengaturan Animasi
+│       ├── export.ts               cetak / simpan PDF (#ot-print + window.print / PrintManager) dan ekspor HTML
+│       ├── openWith.ts             Buka dengan OneType: file dari argv Windows dan intent Android
 │       ├── i18n/
 │       │   ├── i18n.svelte.ts      t(), plural {n:satu|banyak}, sinkron bahasa ke Rust (app_set_locale)
 │       │   ├── id.ts               teks Bahasa Indonesia (sumber kunci)
@@ -71,14 +74,17 @@ onetype-v2/
 │       │   ├── storage.ts          storage_activate, folder picker desktop/Android, path default
 │       │   ├── notes.ts            storage_scan, CRUD file & folder, validasi nama, simpan atomik
 │       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
-│       │   └── importer.ts         import_md_from_downloads
+│       │   ├── importer.ts         import_md_from_downloads
+│       │   └── open.ts             take_pending_opens + event onetype://open-files
 │       ├── qr/
 │       │   └── decoder.ts          decode frame kamera: BarcodeDetector bila ada, jsQR sebagai cadangan
 │       ├── editor/
+│       │   ├── active.ts           registry editor dan kontainer preview yang sedang tampil
+│       │   ├── outline.ts          daftar judul (parser lezer), lompat ke editor dan preview
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
 │       │   ├── search.svelte.ts    panel pencarian kustom (SearchPanel.svelte) di sistem panel CodeMirror
 │       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
-│       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan, dokumen statis
+│       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan, checklist aktif
 │       ├── stores/
 │       │   ├── settings.svelte.ts  plugin-store (settings.json)
 │       │   ├── workspace.svelte.ts pohon folder, file aktif, auto-save, operasi folder
@@ -90,11 +96,15 @@ onetype-v2/
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
 │                                   SendDialog, ReceiveDialog, ScanOverlay, ConfirmDialog, NoteView,
 │                                   EditorPane, PreviewPane, SearchPanel, SettingsMenu, AboutDialog,
-│                                   Segmented, Toggle, Toasts, Icon
+│                                   NoteMenu, OutlineMenu, Segmented, Toggle, Toasts, Icon,
+│                                   treeDrag.svelte.ts (seret dan tekan lama di sidebar)
 └── src-tauri/                      backend Rust
     ├── Cargo.toml
     ├── build.rs
     ├── tauri.conf.json
+    ├── tauri.windows.conf.json     asosiasi file .md/.markdown + installer hooks (hanya build Windows)
+    ├── windows/
+    │   └── hooks.nsh               hook NSIS: OneType di "Open with" untuk .txt, refresh ikon Explorer
     ├── capabilities/
     │   └── default.json            core, dialog, store, fs (+ scope dasar)
     ├── android/
@@ -107,6 +117,7 @@ onetype-v2/
         ├── i18n.rs                 bahasa pesan error (app_set_locale, pick, tr!)
         ├── storage.rs              storage_activate, storage_scan, StorageState
         ├── import.rs               import_md_from_downloads (Android) + no-op desktop
+        ├── open.rs                 file dari argv/instance kedua, validasi, scope, take_pending_opens
         └── transfer/
             ├── mod.rs              command transfer_* dan TransferState
             ├── protocol.rs         tipe manifest, kode, sanitasi, batas
@@ -156,7 +167,7 @@ Lalu tambahkan di **Settings → Secrets and variables → Actions**:
 
 Workflow `.github/workflows/release.yml` (**Actions → Release OneType → Run workflow**) menerbitkan GitHub Release dari artifact sebuah run **Build OneType** yang sukses, lengkap dengan `SHA256SUMS.txt`.
 
-1. Naikkan versi yang sama di `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, dan `src-tauri/tauri.conf.json`. Tag rilis wajib sama dengan versi di `tauri.conf.json`, misalnya `v0.2.0`.
+1. Naikkan versi yang sama di `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, dan `src-tauri/tauri.conf.json`. Tag rilis wajib sama dengan versi di `tauri.conf.json`, misalnya `v1.0.0`.
 2. Tulis catatan rilis di `.github/release-notes/v<versi>.md`. Bila file ini tidak ada, catatan dibuat otomatis dari daftar commit.
 3. Jalankan **Build OneType** untuk commit tersebut dan tunggu sampai sukses.
 4. Jalankan **Release OneType** dengan `mode` **publish**, `run_id` dari run build tadi, dan `tag` sesuai versi.
@@ -171,10 +182,18 @@ Untuk memperbarui catatan rilis yang sudah terbit, ubah file `.github/release-no
 | Mode Edit / Berdampingan (layar lebar) / Preview | Ya | Edit saja |
 | Toolbar format + Enter melanjutkan daftar | Ya | Undo, redo, cari |
 | Cari & ganti, undo per file, auto-save | Ya | Ya |
+| Centang checklist di Preview | Ya | Tidak |
+| Daftar isi (outline) | Ya | Tidak |
+| Cetak / simpan PDF, ekspor HTML | Ya | Ya (teks biasa) |
 
-Pintasan: `Ctrl+S` simpan, `Ctrl+N` file baru, `Ctrl+Shift+N` folder baru, `Ctrl+E` Edit/Preview, `Ctrl+B` tebal, `Ctrl+I` miring, `Ctrl+K` tautan, `Ctrl+F` cari, `Ctrl+=`/`Ctrl+-`/`Ctrl+0` ukuran huruf.
+Pintasan: `Ctrl+S` simpan, `Ctrl+N` file baru, `Ctrl+Shift+N` folder baru, `Ctrl+E` Edit/Preview, `Ctrl+P` cetak atau simpan PDF, `Ctrl+B` tebal, `Ctrl+I` miring, `Ctrl+K` tautan, `Ctrl+F` cari, `Ctrl+=`/`Ctrl+-`/`Ctrl+0` ukuran huruf.
 
-Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat dari folder penyimpanan lewat asset protocol, gambar dan tautan internet tidak dibuka, tautan ke `.md`/`.txt` lain di folder yang sama membuka file tersebut.
+Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat dari folder penyimpanan lewat asset protocol (untuk file eksternal, dari folder file itu sendiri), gambar dan tautan internet tidak dibuka, tautan ke `.md`/`.txt` lain di folder yang sama membuka file tersebut.
+
+- **Checklist di Preview:** renderer `marked` menandai checkbox task dengan `data-task`, lalu `enableTasks` mencocokkannya dengan posisi `TaskMarker` dari parser lezer (jumlah dan status harus sama, bila tidak semua checkbox tetap nonaktif). Klik mengganti satu karakter di dokumen lewat `view.dispatch` dengan `userEvent: "input.toggle"`, sehingga menjadi satu langkah undo tersendiri dan tersimpan oleh auto-save. Checkbox HTML mentah dan isi blok kode tidak pernah diubah.
+- **Daftar isi:** `outlineOf()` memakai parser lezer (`ATXHeading1-6`, `SetextHeading1-2`) sehingga judul di dalam blok kode diabaikan. Teks judul dibersihkan dari markup. Lompatan di editor memakai `EditorView.scrollIntoView`, di preview mencocokkan urutan atau teks heading. Lompatan jauh di preview langsung didekatkan dulu baru digulir halus agar tidak lambat. Tombol daftar isi tampil di header pada layar lebar, sedangkan di layar sempit lewat menu ⋯.
+- **Cetak dan PDF:** catatan dirender ulang ke `#ot-print` di `body`, gambar ditunggu selesai dimuat, lalu `window.print()` (desktop) atau `OneTypeAndroid.printPage()` yang memakai `PrintManager` + `WebView.createPrintDocumentAdapter` (Android). CSS `@media print` menyembunyikan seluruh aplikasi dan memakai tema terang. Gambar internet tidak dimuat, sama seperti preview.
+- **Ekspor HTML:** dialog simpan dari `plugin-dialog` (di Android berupa `ACTION_CREATE_DOCUMENT`, hasilnya URI `content://` yang ditulis lewat `plugin-fs`). File berisi CSS mandiri (terang dan gelap), gambar lokal disematkan sebagai data URI, gambar internet dibiarkan sebagai tautan.
 
 ## Folder dan pengelompokan
 
@@ -184,6 +203,7 @@ Preview bersifat offline: gambar relatif (mis. `![](gambar/foto.png)`) dimuat da
 - Mengklik folder menjadikannya lokasi untuk file/folder baru (ditandai di bawah tombol). Folder file yang sedang dibuka otomatis menjadi lokasi aktif.
 - Mengganti nama atau memindahkan folder yang berisi file aktif tetap aman: perubahan disimpan dulu dan editor mengikuti path baru.
 - Folder tersembunyi (diawali titik) dan folder yang hanya berisi file non-catatan tidak ditampilkan. Folder kosong tetap tampil.
+- **Seret untuk memindahkan** (`treeDrag.svelte.ts`): di desktop, seret dengan mouse setelah bergeser 5 px. Di Android, tekan lama 420 ms (getar singkat lewat `OneTypeAndroid.haptic()`), lalu geser. Gerakan cepat sebelum waktu tekan lama tetap menggulir daftar, dan ketukan biasa tetap membuka file. Target dicari dengan `elementFromPoint` + atribut `data-drop`, folder tertutup terbuka otomatis setelah 700 ms, daftar menggulir sendiri di dekat tepi, `Esc` membatalkan. Area **Lepas di sini untuk memindahkan ke luar folder** muncul di atas daftar. Pemindahan memakai `workspace.moveNote` / `moveFolder` yang sama dengan dialog **Pindahkan**.
 
 ## Transfer LAN
 
@@ -208,6 +228,21 @@ Jika penerima tidak menemukan pengirim: pastikan kedua perangkat di Wi-Fi/hotspo
 - Pemicu otomatis: saat aplikasi dibuka, saat kembali ke foreground (`visibilitychange` dan event resume dari `MainActivity`), dan setelah folder penyimpanan diganti. Pemicu manual: tombol **Scan Download sekarang** di menu pengaturan, di bawah toggle Auto-Import Download (hanya Android).
 - Toggle **Auto-Import Download** ada di menu pengaturan (ikon slider di kanan atas), disimpan di `tauri-plugin-store` (`autoImportDownloads`, default aktif). Tombol manual tetap berfungsi walau toggle mati.
 - Izin: `MANAGE_EXTERNAL_STORAGE` (Android 11+), `WRITE_EXTERNAL_STORAGE` sampai API 29, dan `READ_EXTERNAL_STORAGE` sampai API 32 sudah diinjeksi oleh `scripts/patch-android.mjs`. Bila izin "Akses semua file" belum diberikan, tombol manual membuka layar pengaturannya. Command ini memakai `std::fs` di Rust sehingga tidak membutuhkan scope `plugin-fs`, dan command aplikasi Tauri v2 otomatis diizinkan untuk jendela `main` karena proyek tidak memakai app manifest ACL.
+
+## Buka dengan OneType
+
+**Windows**
+- `tauri.windows.conf.json` mendaftarkan `.md` dan `.markdown` (ProgID `OneType.Markdown`) lewat macro `APP_ASSOCIATE` bawaan template NSIS Tauri. Nilai default lama disimpan dan dikembalikan saat uninstall.
+- `windows/hooks.nsh` (`NSIS_HOOK_POSTINSTALL` / `NSIS_HOOK_POSTUNINSTALL`) menambahkan ProgID `OneType.Text` ke `OpenWithProgids` milik `.txt` (juga `.md` dan `.markdown`) tanpa mengubah aplikasi default `.txt`, lalu memanggil `SHChangeNotify` agar ikon Explorer diperbarui. Semua kunci ditulis ke `HKCU` (mode `currentUser`).
+- `tauri-plugin-single-instance` (hanya desktop, didaftarkan paling awal) meneruskan argumen instance kedua ke instance yang sedang berjalan, lalu jendela utama dimunculkan dan difokuskan.
+- `open.rs` menerima argumen dari `std::env::args_os()` saat start dan dari callback single-instance: path relatif digabung dengan working directory, harus file biasa berekstensi `.md`, `.markdown`, atau `.txt`, maksimal 10 MB. Scope `plugin-fs` hanya dibuka untuk file itu dan file sementara `.onetype-tmp`, scope asset untuk foldernya (agar gambar relatif tampil). Daftar disimpan di `OpenState` lalu diambil frontend lewat `take_pending_opens` (setelah folder penyimpanan siap) dan event `onetype://open-files`.
+- Frontend: file di dalam folder penyimpanan dibuka sebagai catatan biasa (perbandingan path tanpa beda huruf besar kecil). File di luar folder dibuka sebagai catatan eksternal (`NoteEntry.external`): label **Eksternal** di header, disimpan di tempat, tidak masuk daftar sidebar, tidak menjadi `lastOpenedFile`, dan saat jendela kembali fokus dicek dengan `stat` (dimuat ulang bila berubah, ditutup bila hilang).
+
+**Android**
+- `patch-android.mjs` menambahkan tiga intent filter ke `MainActivity` (blok bertanda `onetype-open-with`, aman dijalankan berulang): `VIEW`/`EDIT` untuk `text/markdown`, `text/x-markdown`, `text/plain` (skema `content` dan `file`), `VIEW`/`EDIT` dengan `*/*` + `pathPattern` `.md`/`.MD`/`.markdown` untuk file manager yang mengirim MIME `application/octet-stream`, serta `SEND`/`SEND_MULTIPLE` untuk menu Bagikan.
+- `MainActivity` menangani intent di `onCreate` (hanya bila `savedInstanceState == null` dan bukan dari daftar Recent) dan `onNewIntent` (`launchMode="singleTask"`). Isi dibaca di thread terpisah lewat `ContentResolver` (maks. 10 MB, maks. 20 file, BOM UTF-8/UTF-16 ditangani, file berisi byte NUL ditolak sebagai biner), lalu diantrekan dan diberitahukan lewat event `onetype:open-request`. JS mengambil antrean dengan `OneTypeAndroid.takeOpenRequests()`.
+- Path asli dicoba dibaca (skema `file`, dokumen `externalstorage`, `raw:` dari Downloads, atau kolom `_data`) hanya untuk mengenali file yang sudah ada di folder penyimpanan, yang langsung dibuka tanpa disalin.
+- File lain disalin ke akar folder penyimpanan dengan nama yang disanitasi (`workspace.importText`): bila nama yang sama sudah ada dengan isi identik, catatan itu yang dibuka, bila berbeda dibuat `nama 2.md`. Teks dari menu Bagikan (`EXTRA_TEXT`) menjadi catatan `.md` bernama subjek atau baris pertamanya.
 
 ## Catatan platform
 
