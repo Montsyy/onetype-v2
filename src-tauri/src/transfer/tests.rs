@@ -77,6 +77,7 @@ fn request(
         port,
         discovery,
         search_timeout: Duration::from_secs(3),
+        keep_folders: true,
     }
 }
 
@@ -422,5 +423,48 @@ async fn skips_identical_and_resolves_conflicts() {
         std::fs::read_to_string(dir.join("Lewati.md")).unwrap(),
         "tetap\n"
     );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn flattens_folders_when_asked() {
+    let dir = temp_dir("flat");
+    std::fs::create_dir_all(dir.join("Kuliah")).unwrap();
+    std::fs::write(dir.join("Lama.md"), "punyaku\n").unwrap();
+    let (running, _) = start_sender(
+        &[
+            ("Kuliah/Semester 3/Catatan.md", "satu"),
+            ("Kerja/Catatan.md", "dua"),
+            ("Arsip/Lama.md", "versi lain\n"),
+        ],
+        "246810",
+        Duration::from_secs(30),
+    )
+    .await;
+    let (_events, emit) = recorder::<ReceiveEvent>();
+    let (_cancel, cancel_rx) = watch::channel(false);
+    let mut req = request(&dir, "246810", Some(running.port), false);
+    req.keep_folders = false;
+    let received = client::receive(req, emit, cancel_rx).await.unwrap();
+    let result = &received.result;
+    let saved: Vec<_> = result
+        .files
+        .iter()
+        .map(|f| (f.name.as_str(), f.folder.as_str()))
+        .collect();
+    assert_eq!(saved, [("Catatan.md", ""), ("Catatan 2.md", "")]);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Catatan.md")).unwrap(),
+        "satu"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Catatan 2.md")).unwrap(),
+        "dua"
+    );
+    assert!(!dir.join("Kuliah").join("Semester 3").exists());
+    assert!(!dir.join("Kerja").exists());
+    assert_eq!(result.conflicts.len(), 1);
+    assert_eq!(result.conflicts[0].name, "Lama.md");
+    assert_eq!(result.conflicts[0].folder, "");
     std::fs::remove_dir_all(dir).ok();
 }

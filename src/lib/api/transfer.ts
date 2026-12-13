@@ -131,12 +131,13 @@ export function stopSend(): Promise<void> {
   return invoke("transfer_stop_send");
 }
 
-export function receiveFiles(target: ConnectTarget, folder: string): Promise<ReceiveResult> {
+export function receiveFiles(target: ConnectTarget, folder: string, keepFolders = true): Promise<ReceiveResult> {
   return invoke<ReceiveResult>("transfer_receive", {
     code: target.code,
     hosts: target.hosts,
     port: target.port,
     folder,
+    keepFolders,
   });
 }
 

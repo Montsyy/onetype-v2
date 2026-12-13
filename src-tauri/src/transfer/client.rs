@@ -84,6 +84,7 @@ struct Collected {
     identical: Vec<ReceivedFile>,
     conflicts: Vec<Conflict>,
     pending: Vec<PendingFile>,
+    written: HashSet<PathBuf>,
 }
 
 impl Collected {
@@ -100,6 +101,7 @@ pub struct ReceiveRequest {
     pub port: Option<u16>,
     pub discovery: bool,
     pub search_timeout: Duration,
+    pub keep_folders: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -405,9 +407,11 @@ async fn store(
         Ok(meta) if meta.is_file() => Some(meta),
         _ => None,
     };
-    let Some(meta) = existing else {
+    let fresh = existing.is_none() || collected.written.contains(&path);
+    let Some(meta) = existing.filter(|_| !fresh) else {
         let stored = write_unique(target, original, &data).await?;
         let name = stored.name.clone();
+        collected.written.insert(PathBuf::from(&stored.path));
         collected.saved.push(stored);
         return Ok(name);
     };
@@ -501,7 +505,12 @@ async fn download(
                 "\"{name}\" was not received completely."
             )));
         }
-        let stored = store(request, &file.folder, &file.name, data, collected).await?;
+        let folder = if request.keep_folders {
+            file.folder.as_str()
+        } else {
+            ""
+        };
+        let stored = store(request, folder, &file.name, data, collected).await?;
         emit(ReceiveEvent {
             session_id: request.session_id,
             state: ReceiveState::Receiving,
