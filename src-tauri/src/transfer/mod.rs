@@ -1,8 +1,8 @@
 mod client;
 pub(crate) mod conflict;
 mod discovery;
-mod network;
-mod protocol;
+pub(crate) mod network;
+pub(crate) mod protocol;
 mod server;
 
 use std::collections::HashSet;
@@ -26,7 +26,8 @@ use discovery::Advertiser;
 use protocol::{
     normalize_code, sanitize_device_name, ManifestFile, MAX_FILES, MAX_FILE_SIZE, MAX_TOTAL_SIZE,
 };
-use server::{OutgoingFile, SendConfig, SendEvent, StopReason};
+pub(crate) use server::OutgoingFile;
+use server::{SendConfig, SendEvent, StopReason};
 
 pub(crate) use protocol::note_extension;
 
@@ -104,7 +105,7 @@ fn now_millis() -> u64 {
         .unwrap_or_default()
 }
 
-fn default_device_name() -> String {
+pub(crate) fn default_device_name() -> String {
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
         .unwrap_or_else(|_| "OneType".to_string())
@@ -150,7 +151,7 @@ fn target_dir(root: &Path, folder: Option<&str>) -> AppResult<PathBuf> {
     Ok(target)
 }
 
-fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
+pub(crate) fn load_outgoing(dir: &Path, paths: &[String]) -> AppResult<Vec<OutgoingFile>> {
     if paths.is_empty() {
         return Err(AppError::invalid(pick(
             "Pilih minimal satu file untuk dikirim.",

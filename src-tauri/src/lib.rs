@@ -7,6 +7,7 @@ mod import;
 mod library;
 mod links;
 mod open;
+mod peers;
 mod relocate;
 mod search;
 mod storage;
@@ -37,7 +38,9 @@ pub fn run() {
         .manage(storage::StorageState::default())
         .manage(transfer::TransferState::default())
         .manage(open::OpenState::default())
+        .manage(peers::PeerState::default())
         .setup(|_app| {
+            peers::init(_app.handle());
             #[cfg(desktop)]
             {
                 let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
@@ -76,7 +79,18 @@ pub fn run() {
             images::image_import,
             backup::backup_export,
             backup::backup_import,
-            tags::tags_scan
+            tags::tags_scan,
+            peers::peers_start,
+            peers::peers_list,
+            peers::peers_pair_host,
+            peers::peers_pair_cancel,
+            peers::peers_pair_join,
+            peers::peers_remove,
+            peers::peers_set_sync,
+            peers::peers_send,
+            peers::peers_sync_plan,
+            peers::peers_sync_apply,
+            peers::peers_sync_discard
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");
