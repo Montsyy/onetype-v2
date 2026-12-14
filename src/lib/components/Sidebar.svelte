@@ -548,15 +548,17 @@
     <div class="flex gap-2">
       <button
         type="button"
-        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700"
+        class="ot-press flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 text-sm font-medium whitespace-nowrap text-white hover:bg-sky-700"
+        aria-label={t("common.newFile")}
+        title={t("common.newFile")}
         onclick={() => oncreate(workspace.currentFolder)}
       >
-        <Icon name="plus" class="h-4 w-4" />
-        {t("common.newFile")}
+        <Icon name="plus" class="h-4 w-4 shrink-0" />
+        {t("sidebar.new")}
       </button>
       <button
         type="button"
-        class="ot-press flex items-center rounded-lg border border-zinc-200 px-2.5 py-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        class="ot-press flex h-9 shrink-0 items-center rounded-lg border border-zinc-200 px-2.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
         aria-label={t("common.newFolder")}
         title={t("common.newFolder")}
         onclick={() => oncreatefolder(workspace.currentFolder)}
@@ -565,7 +567,7 @@
       </button>
       <button
         type="button"
-        class="ot-press flex items-center rounded-lg border border-zinc-200 px-2.5 py-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        class="ot-press flex h-9 shrink-0 items-center rounded-lg border border-zinc-200 px-2.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
         aria-label={t("intake.import")}
         title={t("intake.importTitle", { folder: workspace.folderLabel(workspace.currentFolder) })}
         data-testid="import-files"
@@ -575,7 +577,7 @@
       </button>
       <button
         type="button"
-        class="ot-press flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        class="ot-press flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
         title={t("sidebar.sortTitle")}
         onclick={toggleSort}
       >
@@ -590,7 +592,7 @@
     <div class="flex gap-2">
       <button
         type="button"
-        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        class="ot-press flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
         onclick={() => onsend(workspace.active ? [workspace.active.path] : [])}
       >
         <Icon name="send" class="h-4 w-4" />
@@ -598,7 +600,7 @@
       </button>
       <button
         type="button"
-        class="ot-press flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        class="ot-press flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800"
         onclick={onreceive}
       >
         <Icon name="inbox" class="h-4 w-4" />

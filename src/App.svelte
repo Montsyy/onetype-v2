@@ -47,7 +47,6 @@
   import TrashDialog from "./lib/components/TrashDialog.svelte";
   import DevicesDialog from "./lib/components/DevicesDialog.svelte";
   import { peers } from "./lib/stores/peers.svelte";
-  import { updates } from "./lib/stores/updates.svelte";
   import HistoryDialog from "./lib/components/HistoryDialog.svelte";
   import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
   import { moveReview } from "./lib/stores/moveReview.svelte";
@@ -354,7 +353,6 @@
     }
     if (!isAndroid) window.addEventListener("wheel", onZoomWheel, { passive: false });
     let stopPeers: (() => void) | undefined;
-    const stopUpdates = updates.start();
     if (!isAndroid) {
       getCurrentWindow()
         .onCloseRequested(async () => {
@@ -403,7 +401,6 @@
       unlistenDrop?.();
       offAndroidDrop();
       stopPeers?.();
-      stopUpdates();
       window.removeEventListener("wheel", onZoomWheel);
     };
   });

@@ -32,8 +32,6 @@ export interface SettingsData {
   spellCheck: boolean;
   spellLanguages: SpellLanguages;
   spellWords: string[];
-  updateCheck: boolean;
-  updateCheckedAt: number;
   autoSyncMinutes: AutoSyncInterval;
   sidebarCollapsed: boolean;
   tagsCollapsed: boolean;
@@ -69,11 +67,9 @@ const DEFAULTS: SettingsData = {
   searchRegexp: false,
   receiveKeepFolders: false,
   favorites: [],
-  spellCheck: true,
+  spellCheck: false,
   spellLanguages: "both",
   spellWords: [],
-  updateCheck: true,
-  updateCheckedAt: 0,
   autoSyncMinutes: 0,
   sidebarCollapsed: false,
   tagsCollapsed: false,
@@ -108,8 +104,6 @@ class Settings {
   spellCheck = $state(DEFAULTS.spellCheck);
   spellLanguages = $state<SpellLanguages>(DEFAULTS.spellLanguages);
   spellWords = $state<string[]>([]);
-  updateCheck = $state(DEFAULTS.updateCheck);
-  updateCheckedAt = $state(DEFAULTS.updateCheckedAt);
   autoSyncMinutes = $state<AutoSyncInterval>(DEFAULTS.autoSyncMinutes);
   sidebarCollapsed = $state(DEFAULTS.sidebarCollapsed);
   tagsCollapsed = $state(DEFAULTS.tagsCollapsed);
@@ -142,13 +136,11 @@ class Settings {
     this.favorites = Array.isArray(raw.favorites)
       ? raw.favorites.filter((item): item is string => typeof item === "string")
       : [];
-    this.spellCheck = raw.spellCheck !== false;
+    this.spellCheck = raw.spellCheck === true;
     this.spellLanguages = oneOf(raw.spellLanguages, ["id", "en", "both"], DEFAULTS.spellLanguages);
     this.spellWords = Array.isArray(raw.spellWords)
       ? raw.spellWords.filter((item): item is string => typeof item === "string")
       : [];
-    this.updateCheck = raw.updateCheck !== false;
-    this.updateCheckedAt = Number.isFinite(Number(raw.updateCheckedAt)) ? Number(raw.updateCheckedAt) : 0;
     const interval = Number(raw.autoSyncMinutes);
     this.autoSyncMinutes = AUTO_SYNC_INTERVALS.includes(interval as AutoSyncInterval)
       ? (interval as AutoSyncInterval)

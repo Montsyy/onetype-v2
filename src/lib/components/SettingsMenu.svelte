@@ -8,7 +8,6 @@
     type SpellLanguages,
     type ThemePreference,
   } from "../stores/settings.svelte";
-  import { updates } from "../stores/updates.svelte";
   import { toasts } from "../stores/toast.svelte";
   import { canImportDownloads } from "../api/importer";
   import { LANGUAGES, t } from "../i18n/i18n.svelte";
@@ -278,25 +277,6 @@
                     </div>
                   {/if}
                 {/if}
-              </div>
-
-              <div class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
-                <Toggle
-                  label={t("settings.updateCheck")}
-                  description={t("settings.updateCheckHint")}
-                  checked={settings.updateCheck}
-                  onchange={(checked) => settings.update("updateCheck", checked, true)}
-                />
-                <button
-                  type="button"
-                  data-testid="update-check"
-                  class="ot-press flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                  disabled={updates.checking}
-                  onclick={() => updates.check(true)}
-                >
-                  <Icon name="refresh" class="h-4 w-4 {updates.checking ? 'ot-spin' : ''}" />
-                  {updates.checking ? t("settings.updateChecking") : t("settings.updateNow")}
-                </button>
               </div>
 
               {#if canImportDownloads}

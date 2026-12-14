@@ -10,14 +10,6 @@
     "core:window:allow-destroy",
     "dialog:default",
     "store:default",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [
-        {
-          "url": "https://github.com/Montsyy/onetype-v2/*"
-        }
-      ]
-    },
     "fs:default",
     "fs:allow-read-dir",
     "fs:allow-read-text-file",

@@ -103,7 +103,6 @@ onetype-v2/
 │       │   ├── confirm.svelte.ts   dialog konfirmasi di dalam aplikasi
 │       │   ├── moveReview.svelte.ts permintaan tinjauan duplikat saat memindahkan (promise)
 │       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
-│       │   ├── updates.svelte.ts   pemeriksaan rilis terbaru di GitHub sekali sehari
 │       │   ├── peers.svelte.ts     perangkat tepercaya, event, sinkronisasi otomatis berkala
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
@@ -121,7 +120,7 @@ onetype-v2/
     ├── windows/
     │   └── hooks.nsh               hook NSIS: OneType di "Open with" untuk .txt, refresh ikon Explorer
     ├── capabilities/
-    │   └── default.json            core, dialog, store, fs (+ scope dasar), opener (hanya URL repo)
+    │   └── default.json            core, dialog, store, fs (+ scope dasar)
     ├── dictionaries/               kamus Hunspell en_US (SCOWL) dan id_ID (LibreOffice, LGPL 3.0) beserta lisensinya
     ├── android/
     │   └── MainActivity.kt         template yang disalin ke gen/android saat CI
@@ -306,11 +305,9 @@ Semua jalur masuk memakai `backup::place`, jadi tidak pernah menimpa: isi identi
 
 - Kamus Hunspell disematkan dengan `include_str!` dan dimuat sekali per bahasa (`OnceLock`) oleh crate `spellbook`. `en_US` berasal dari paket npm `dictionary-en` 4.0.0 (SCOWL, MIT dan gaya BSD). `id_ID` berasal dari proyek kamus LibreOffice (LGPL 3.0, teks LGPL dan GPL ada di folder `dictionaries`).
 - Sebuah kata dianggap benar bila benar di salah satu bahasa yang dipilih. Apostrof melengkung dinormalisasi, akhiran `'s` dicoba, dan kata berhubung benar bila setiap bagiannya benar. `spell_check` menerima maksimal 4000 kata per panggilan, `spell_suggest` mengembalikan maksimal 6 saran gabungan.
-- Frontend hanya memeriksa rentang yang terlihat, dengan cache per kombinasi bahasa. Kode, URL, HTML, wikilink, tag, email, kata camelCase atau huruf besar semua, dan kata yang menempel pada angka, `_`, `@`, `/`, atau `\` dilewati. Kata di posisi kursor tidak ditandai. Kamus pribadi disimpan di `settings.spellWords`.
+- Frontend hanya memeriksa rentang yang terlihat, dengan cache per kombinasi bahasa. Kode, URL, HTML, wikilink, tag, email, kata camelCase atau huruf besar semua, dan kata yang menempel pada angka, `_`, `@`, `/`, atau `\` dilewati. Kata di posisi kursor tidak ditandai. Kamus pribadi disimpan di `settings.spellWords`. Pemeriksa ejaan mati secara bawaan (`settings.spellCheck` hanya aktif bila bernilai `true`).
 
-## Pemeriksaan versi baru
-
-`updates.svelte.ts` memanggil `https://api.github.com/repos/Montsyy/onetype-v2/releases/latest` dengan `fetch` (CSP `connect-src` mengizinkan `https://api.github.com`). Pemeriksaan pertama 8 detik setelah aplikasi dibuka, lalu dicek setiap 3 jam apakah sudah lewat 24 jam sejak `settings.updateCheckedAt`. Draft dan pre-release diabaikan, versi dibandingkan secara semver. Tombol **Lihat rilis** membuka halaman rilis lewat `tauri-plugin-opener`, yang izinnya dibatasi ke `https://github.com/Montsyy/onetype-v2/*`. URL dari respons yang tidak cocok dengan pola itu diganti URL tag yang dibangun sendiri.
+**Tanpa internet.** Aplikasi tidak melakukan permintaan ke internet sama sekali: CSP `connect-src` hanya `'self' ipc: http://ipc.localhost`, dan pemeriksaan versi baru dari 2.1.0 sudah dihapus di 2.1.1. Jangan menambahkan fitur yang butuh internet.
 
 ## Perangkat tepercaya dan sinkronisasi
 

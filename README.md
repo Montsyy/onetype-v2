@@ -35,7 +35,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Search inside every note** from the file list, with results that jump straight to the matching line.
 - **Links between notes** with `[[Note name]]`. Links stay correct when you rename or move a note.
 - **Import and drag and drop:** add `.md` and `.txt` files from anywhere with **Import files**, drop them onto the window, or drag a note out of the window to copy it somewhere else.
-- **Spell check** for Indonesian and English, with suggestions and a personal dictionary. It works offline.
+- **Spell check** for Indonesian and English, with suggestions and a personal dictionary. It works offline and is off until you turn it on.
 - **Images:** paste, drag in, or insert pictures. They are saved next to the note in an `assets` folder.
 - **Tags and favorites:** write `#tag` in a note to filter by it, and pin the notes you use most.
 - **Version history:** earlier versions of each note are kept for 30 days and can be restored.
@@ -49,7 +49,6 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Auto-import** of `.md` files from the Download folder on Android.
 - **Light and dark themes**, adjustable font size, line numbers, and optional animations.
 - **English and Indonesian**, switchable at any time without restarting.
-- **New version notice:** OneType tells you when a new release is out on GitHub. You can turn this off.
 
 ## Contents
 
@@ -76,7 +75,6 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - [Backup and restore](#backup-and-restore)
 - [Auto-import from the Download folder (Android)](#auto-import-from-the-download-folder-android)
 - [Appearance and settings](#appearance-and-settings)
-- [New version notice](#new-version-notice)
 - [English and Indonesian](#english-and-indonesian)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [FAQ and troubleshooting](#faq-and-troubleshooting)
@@ -134,9 +132,9 @@ The file list shows the contents of your storage folder as a folder tree. Click 
 
 ![File actions menu](docs/screenshots/03-file-menu.png)
 
-- **New file** creates a `.md` or `.txt` note. The folder icon button next to it creates a **new folder**.
+- **New** creates a `.md` or `.txt` note. The folder icon button next to it creates a **new folder**.
 - Click a folder to expand or collapse it. The last folder you clicked becomes the starting location for new files and folders.
-- The **New file** and **New folder** windows always show the destination **Location**. Press **Change** to pick another folder before pressing **Create**.
+- The **New file** (opened with **New**) and **New folder** windows always show the destination **Location**. Press **Change** to pick another folder before pressing **Create**.
 - Files that are not inside any folder are grouped under **Files without a folder**. Click the group header to hide or show its contents and keep the list tidy. This click also makes the main folder the starting location for new files. Whether the group is hidden or shown is remembered the next time you open the app, and the group opens automatically when you create a new file in the main folder.
 - The **⋯** button on a file offers **Rename**, **Move**, **Send via LAN**, and **Delete**.
 - The **⋯** button on a folder offers **New file here**, **New subfolder**, **Rename**, **Move**, **Send folder contents**, and **Delete folder**.
@@ -192,7 +190,7 @@ You don't have to copy notes into the storage folder by hand. Every way of addin
 
 **Import files**
 
-Press the **Import files** button (the file icon with an arrow, next to **New file**) and pick one or more `.md` or `.txt` files. They are added to the folder you last clicked in the file list, or to the main folder. When it's done, a notification says how many were added, and **Open** opens the first one.
+Press the **Import files** button (the file icon with an arrow, next to the folder button) and pick one or more `.md` or `.txt` files. They are added to the folder you last clicked in the file list, or to the main folder. When it's done, a notification says how many were added, and **Open** opens the first one.
 
 **Dropping files onto the window**
 
@@ -223,10 +221,10 @@ Notes are saved automatically whenever you stop typing, so there is no save butt
 
 ## Spell check
 
-OneType checks your spelling in Indonesian and English as you type. Misspelled words get a red wavy underline. Right-click the word (on Android, tap it) to see suggestions, then choose one to replace the word. Choose **Add to dictionary** to stop marking a word you use often, such as a name or a term. The dictionaries are built into the app, so spell check works offline and your text never leaves your device.
+Spell check is off by default. To use it, open **Settings > Preferences** and turn on **Spell check**. OneType then checks your spelling in Indonesian and English as you type. Misspelled words get a red wavy underline. Right-click the word (on Android, tap it) to see suggestions, then choose one to replace the word. Choose **Add to dictionary** to stop marking a word you use often, such as a name or a term. The dictionaries are built into the app, so spell check works offline and your text never leaves your device.
 
 - Code, links, `[[note links]]`, `#tags`, email addresses, and words with numbers or mixed capitals are not checked. The word you are typing is not marked until you move on.
-- In **Settings > Preferences** you can turn spell check off, choose **Indonesia**, **English**, or **Both**, and see or clear your personal dictionary.
+- In **Settings > Preferences** you can turn spell check on or off, choose **Indonesia**, **English**, or **Both**, and see or clear your personal dictionary.
 
 ## Outline
 
@@ -489,7 +487,6 @@ Press the **Settings** icon (the sliders icon) in the top right corner to open t
   - **Line numbers** in the editor.
   - **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
   - **Spell check** and **Spelling languages**, plus your personal dictionary. See [Spell check](#spell-check).
-  - **Check for new versions** and **Check now**. See [New version notice](#new-version-notice).
   - **Auto-import Downloads** and **Scan Downloads now** (Android only).
 - **Library:** Trusted devices, Trash, Export backup (ZIP), and Import backup (ZIP).
 - **About & terms:** app version, Terms and Conditions, and license.
@@ -501,12 +498,6 @@ Windows such as Trash or Send close when you press `Esc` or click anywhere outsi
 ![Library settings](docs/screenshots/35-settings-library.png)
 
 ![Dark theme with the Appearance section open](docs/screenshots/07-dark-theme.png)
-
-## New version notice
-
-Once a day, a few seconds after you open OneType, the app asks GitHub for the latest release. If a newer version is out, a notification shows the new version number, and **View release** opens the release page in your browser, where you can download it. OneType never downloads or installs anything by itself.
-
-To check right away, open **Settings > Preferences** and press **Check now**. To stop checking, turn off **Check for new versions**. The request goes to `api.github.com` and contains no notes or personal data. Without an internet connection, nothing happens.
 
 ## English and Indonesian
 
@@ -546,7 +537,7 @@ On Android, files opened or shared from other apps are copied into your storage 
 Another app is set as the default for `.md` files. Right-click the file, choose **Open with**, then **Choose another app**, pick **OneType**, and tick **Always use this app**. The portable version of OneType does not register itself for `.md` files.
 
 **Does OneType need the internet?**
-No. Every feature works offline, including spell check. Sending and syncing notes only use the local network (Wi-Fi or hotspot) and never go through a server. The only time OneType goes online is the daily [new version check](#new-version-notice), which you can turn off.
+No. OneType never connects to the internet. Every feature works offline, including spell check. Sending and syncing notes only use the local network (Wi-Fi or hotspot) and never go through a server. To get a new version, check the [Releases](https://github.com/Montsyy/onetype-v2/releases/latest) page yourself.
 
 **The receiver can't find the sender.**
 - Make sure both devices are connected to the same Wi-Fi network or hotspot.

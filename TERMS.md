@@ -1,6 +1,6 @@
 # Syarat dan Ketentuan OneType
 
-Terakhir diperbarui: 14 Desember 2026
+Terakhir diperbarui: 15 Desember 2026
 
 Syarat dan Ketentuan ini mengatur pemakaian aplikasi OneType ("Aplikasi") untuk Windows, Linux, dan Android. Dengan memasang atau memakai Aplikasi, Anda menyetujui ketentuan berikut. Jika tidak setuju, mohon untuk tidak memasang atau memakai Aplikasi.
 
@@ -19,7 +19,7 @@ Aplikasi juga memuat komponen sumber terbuka dari pihak ketiga, antara lain Taur
 - OneType tidak memerlukan akun dan tidak mengumpulkan, mengirim, atau menjual data Anda. Aplikasi tidak memuat iklan, analitik, maupun telemetri.
 - Catatan disimpan sebagai file biasa di folder penyimpanan yang Anda pilih, dan pengaturan Aplikasi disimpan di perangkat Anda sendiri. Seluruh catatan yang Anda buat tetap menjadi milik Anda.
 - Aplikasi tidak memerlukan internet. Gambar dari internet tidak dimuat dan tautan eksternal tidak dibuka. Jaringan lokal hanya dipakai untuk Kirim, Terima, perangkat tepercaya, dan sinkronisasi (lihat bagian 5).
-- Satu-satunya permintaan ke internet adalah pemeriksaan versi baru: sekali sehari, Aplikasi menanyakan rilis OneType terbaru ke `api.github.com`. Permintaan itu tidak berisi catatan maupun data pribadi, meski GitHub menerima alamat IP Anda seperti pada setiap permintaan internet. Anda bisa mematikannya di **Pengaturan > Preferensi > Periksa versi baru**. Halaman rilis hanya dibuka di browser saat Anda menekan **Lihat rilis**.
+- Aplikasi tidak pernah terhubung ke internet, termasuk untuk memeriksa versi baru.
 - Pemeriksa ejaan berjalan sepenuhnya di perangkat Anda. Kata-kata di catatan dan kamus pribadi Anda tidak pernah dikirim ke mana pun.
 
 ## 4. Izin perangkat
