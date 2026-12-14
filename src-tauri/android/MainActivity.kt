@@ -1,11 +1,17 @@
 package __PACKAGE__
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Point
+import android.graphics.RectF
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -17,6 +23,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.DragEvent
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -25,6 +32,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +46,13 @@ class MainActivity : TauriActivity() {
   private var webView: WebView? = null
   private var multicastLock: WifiManager.MulticastLock? = null
   private val openRequests = mutableListOf<JSONObject>()
+  private val incomingFiles = mutableListOf<JSONObject>()
+  private var outgoingDrag = false
+
+  private val notesPicker =
+    registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      queueIncoming(uris.orEmpty(), "onetype:notes-picked")
+    }
 
   private val folderPicker =
     registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -71,6 +86,96 @@ class MainActivity : TauriActivity() {
     super.onWebViewCreate(webView)
     this.webView = webView
     webView.addJavascriptInterface(Bridge(), "OneTypeAndroid")
+    webView.setOnDragListener { view, event -> handleDrag(view as WebView, event) }
+  }
+
+  private fun queueIncoming(uris: List<Uri>, event: String) {
+    if (uris.isEmpty()) {
+      emit(event, "0")
+      return
+    }
+    Thread {
+      val results = uris.take(MAX_INCOMING_FILES).map { readOpenUri(it, null) }
+      synchronized(incomingFiles) { incomingFiles.addAll(results) }
+      emit(event, results.size.toString())
+    }.start()
+  }
+
+  private fun handleDrag(view: WebView, event: DragEvent): Boolean {
+    if (event.action == DragEvent.ACTION_DRAG_ENDED && outgoingDrag) {
+      outgoingDrag = false
+      return view.onDragEvent(event)
+    }
+    if (event.action != DragEvent.ACTION_DROP || outgoingDrag) {
+      view.onDragEvent(event)
+      return true
+    }
+    val clip = event.clipData ?: return view.onDragEvent(event)
+    val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+    if (uris.isEmpty()) return view.onDragEvent(event)
+    runCatching { requestDragAndDropPermissions(event) }
+    queueIncoming(uris, "onetype:files-dropped")
+    return true
+  }
+
+  private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+    "md", "markdown" -> "text/markdown"
+    else -> "text/plain"
+  }
+
+  private class FileShadow(private val label: String, private val density: Float) : View.DragShadowBuilder() {
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      textSize = 14f * density
+    }
+    private val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(2, 132, 199) }
+    private val padding = 12f * density
+    private val width = (text.measureText(label) + padding * 2).toInt().coerceAtMost((280 * density).toInt())
+    private val height = (text.textSize + padding * 2).toInt()
+
+    override fun onProvideShadowMetrics(size: Point, touch: Point) {
+      size.set(width, height)
+      touch.set(width / 2, height + (8 * density).toInt())
+    }
+
+    override fun onDrawShadow(canvas: Canvas) {
+      val radius = 8f * density
+      canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, background)
+      canvas.save()
+      canvas.clipRect(padding, 0f, width - padding, height.toFloat())
+      canvas.drawText(label, padding, padding + text.textSize * 0.85f, text)
+      canvas.restore()
+    }
+  }
+
+  private fun startFileDrag(path: String) {
+    runOnUiThread {
+      val view = webView ?: return@runOnUiThread
+      val source = File(path)
+      if (!source.isFile) return@runOnUiThread
+      runCatching {
+        val root = File(cacheDir, "drag")
+        root.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000 }
+          ?.forEach { it.deleteRecursively() }
+        val slot = File(root, System.currentTimeMillis().toString()).apply { mkdirs() }
+        val copy = File(slot, source.name)
+        source.copyTo(copy, overwrite = true)
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", copy)
+        val clip = ClipData(ClipDescription(source.name, arrayOf(mimeFor(source.name))), ClipData.Item(uri))
+        outgoingDrag = true
+        val started = view.startDragAndDrop(
+          clip,
+          FileShadow(source.name, resources.displayMetrics.density),
+          null,
+          View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ
+        )
+        if (!started) outgoingDrag = false
+        emit("onetype:drag-out", if (started) "started" else "failed")
+      }.onFailure {
+        outgoingDrag = false
+        emit("onetype:drag-out", "failed")
+      }
+    }
   }
 
   override fun onResume() {
@@ -386,6 +491,24 @@ class MainActivity : TauriActivity() {
     }
 
     @JavascriptInterface
+    fun pickNotes() {
+      runOnUiThread {
+        runCatching { notesPicker.launch(arrayOf("*/*")) }.onFailure { emit("onetype:notes-picked", "0") }
+      }
+    }
+
+    @JavascriptInterface
+    fun takeIncomingFiles(): String = synchronized(incomingFiles) {
+      val list = JSONArray()
+      incomingFiles.forEach { list.put(it) }
+      incomingFiles.clear()
+      list.toString()
+    }
+
+    @JavascriptInterface
+    fun startFileDrag(path: String) = this@MainActivity.startFileDrag(path)
+
+    @JavascriptInterface
     fun haptic() {
       runOnUiThread { webView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
@@ -395,6 +518,7 @@ class MainActivity : TauriActivity() {
     private const val REQUEST_STORAGE = 4201
     private const val MAX_OPEN_BYTES = 10 * 1024 * 1024
     private const val MAX_OPEN_FILES = 20
+    private const val MAX_INCOMING_FILES = 100
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
     private const val DOWNLOADS_AUTHORITY = "com.android.providers.downloads.documents"
   }

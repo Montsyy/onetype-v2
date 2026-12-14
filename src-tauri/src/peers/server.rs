@@ -18,7 +18,9 @@ use super::auth::{
 };
 use super::store::TrustedDevice;
 use super::sync::{self, MAX_SYNC_FILE};
-use super::{pair_secret, InboxEvent, Inner, CHANGED_EVENT, INBOX_EVENT, PAIR_EVENT, PROTOCOL};
+use super::{
+    pair_secret, InboxEvent, Inner, CHANGED_EVENT, INBOX_EVENT, PAIR_EVENT, PROTOCOL, UNPAIR_EVENT,
+};
 use crate::library::now_ms;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -231,7 +233,7 @@ async fn unpair(
     let response = reply(&auth, StatusCode::OK, Vec::new());
     inner.forget(&auth.device.id);
     if let Some(app) = inner.app() {
-        let _ = app.emit(PAIR_EVENT, auth.device.name.clone());
+        let _ = app.emit(UNPAIR_EVENT, auth.device.name.clone());
     }
     response
 }

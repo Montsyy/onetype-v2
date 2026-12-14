@@ -33,10 +33,12 @@ fn tag_char(ch: char) -> bool {
 pub fn extract(text: &str) -> Vec<String> {
     let mask = code_mask(text);
     let mut tags: Vec<String> = Vec::new();
+    let mut before: Option<char> = None;
     let mut previous: Option<char> = None;
     let mut line_start = true;
     for (index, ch) in text.char_indices() {
-        if ch == '#' && boundary(previous) && !mask[index] {
+        let link_target = previous == Some('(') && before == Some(']');
+        if ch == '#' && boundary(previous) && !link_target && !mask[index] {
             let rest = &text[index + 1..];
             let body: String = rest.chars().take_while(|c| tag_char(*c)).collect();
             let body = body.trim_end_matches(['/', '-']).to_string();
@@ -54,6 +56,7 @@ pub fn extract(text: &str) -> Vec<String> {
             }
         }
         line_start = ch == '\n' || (line_start && (ch == ' ' || ch == '\t' || ch == '>'));
+        before = previous;
         previous = Some(ch);
     }
     tags
@@ -102,5 +105,11 @@ mod tests {
             extract(text),
             vec!["kuliah", "proyek/onetype", "a-b", "kutipan", "awal_baris"]
         );
+    }
+
+    #[test]
+    fn ignores_heading_anchor_links() {
+        let text = "Lihat [bagian](#bentuk-normal) dan ![gambar](#x) lalu (#proyek) [#label]";
+        assert_eq!(extract(text), vec!["proyek", "label"]);
     }
 }

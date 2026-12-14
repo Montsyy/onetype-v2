@@ -57,7 +57,8 @@ export function extractTags(text: string): string[] {
   for (let index = 0; index < text.length; index++) {
     const ch = text[index];
     const previous = index > 0 ? text[index - 1] : "";
-    if (ch === "#" && (!previous || BOUNDARY.test(previous)) && !mask[index]) {
+    const linkTarget = previous === "(" && index > 1 && text[index - 2] === "]";
+    if (ch === "#" && (!previous || BOUNDARY.test(previous)) && !linkTarget && !mask[index]) {
       let end = index + 1;
       while (end < text.length) {
         const code = text.codePointAt(end) ?? 0;

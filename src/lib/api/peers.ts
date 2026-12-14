@@ -110,3 +110,7 @@ export function onPeerChanged(handler: () => void): Promise<UnlistenFn> {
 export function onPeerPaired(handler: (name: string) => void): Promise<UnlistenFn> {
   return listen<string>("peers:paired", (event) => handler(event.payload));
 }
+
+export function onPeerUnpaired(handler: (name: string) => void): Promise<UnlistenFn> {
+  return listen<string>("peers:unpaired", (event) => handler(event.payload));
+}

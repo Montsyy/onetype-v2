@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { getCurrentWebview } from "@tauri-apps/api/webview";
+  import { isImagePath } from "./lib/api/images";
+  import { importPaths, listenAndroidDrops } from "./lib/intakeFlow";
   import {
     splitName,
     uniqueBaseName,
@@ -44,6 +47,7 @@
   import TrashDialog from "./lib/components/TrashDialog.svelte";
   import DevicesDialog from "./lib/components/DevicesDialog.svelte";
   import { peers } from "./lib/stores/peers.svelte";
+  import { updates } from "./lib/stores/updates.svelte";
   import HistoryDialog from "./lib/components/HistoryDialog.svelte";
   import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
   import { moveReview } from "./lib/stores/moveReview.svelte";
@@ -65,6 +69,13 @@
   let showSetup = $state(false);
   let setupError = $state<string | null>(null);
   let wide = $state(true);
+  let fileDrop = $state<{ folder: string } | null>(null);
+
+  function folderAt(position: { x: number; y: number }): string {
+    const ratio = window.devicePixelRatio || 1;
+    const zone = document.elementFromPoint(position.x / ratio, position.y / ratio)?.closest<HTMLElement>("[data-drop]");
+    return zone?.dataset.drop ?? workspace.currentFolder;
+  }
   let splitCapable = $state(true);
   let sidebarOpen = $state(true);
   let dialog = $state<DialogState | null>(null);
@@ -271,6 +282,15 @@
     }
   }
 
+  function toggleSidebar() {
+    sidebarOpen = !sidebarOpen;
+    if (wide) void settings.update("sidebarCollapsed", !sidebarOpen, true);
+  }
+
+  $effect(() => {
+    if (peers.reviewRequest && dialog?.type !== "devices") dialog = { type: "devices" };
+  });
+
   onMount(() => {
     const disposeTheme = themeState.init();
     const disposeLanguage = initLanguage();
@@ -278,7 +298,7 @@
     const splitMedia = window.matchMedia("(min-width: 1024px)");
     const applyLayout = () => {
       wide = media.matches;
-      sidebarOpen = wide || !workspace.active;
+      sidebarOpen = wide ? !settings.sidebarCollapsed : !workspace.active;
     };
     const applySplit = () => (splitCapable = splitMedia.matches);
     applyLayout();
@@ -306,8 +326,35 @@
     }
 
     let unlistenClose: (() => void) | undefined;
+    let unlistenDrop: (() => void) | undefined;
+    const offAndroidDrop = listenAndroidDrops(() => workspace.currentFolder);
+    if (!isAndroid) {
+      getCurrentWebview()
+        .onDragDropEvent((event) => {
+          const payload = event.payload;
+          if (payload.type === "leave") {
+            fileDrop = null;
+            return;
+          }
+          if (payload.type === "enter") {
+            fileDrop = workspace.dir && payload.paths.some((path) => !isImagePath(path)) ? { folder: folderAt(payload.position) } : null;
+            return;
+          }
+          if (payload.type === "over") {
+            if (fileDrop) fileDrop = { folder: folderAt(payload.position) };
+            return;
+          }
+          const notes = payload.paths.filter((path) => !isImagePath(path));
+          const folder = folderAt(payload.position);
+          fileDrop = null;
+          if (notes.length > 0) void importPaths(notes, folder);
+        })
+        .then((stop) => (unlistenDrop = stop))
+        .catch(() => undefined);
+    }
     if (!isAndroid) window.addEventListener("wheel", onZoomWheel, { passive: false });
     let stopPeers: (() => void) | undefined;
+    const stopUpdates = updates.start();
     if (!isAndroid) {
       getCurrentWindow()
         .onCloseRequested(async () => {
@@ -334,7 +381,7 @@
         setupError = errorMessage(error);
         showSetup = true;
       } finally {
-        sidebarOpen = wide || !workspace.active;
+        sidebarOpen = wide ? !settings.sidebarCollapsed : !workspace.active;
         booting = false;
       }
       startOpenWith(onNoteOpened);
@@ -353,7 +400,10 @@
       offOpenRequest();
       unlistenOpen?.();
       unlistenClose?.();
+      unlistenDrop?.();
+      offAndroidDrop();
       stopPeers?.();
+      stopUpdates();
       window.removeEventListener("wheel", onZoomWheel);
     };
   });
@@ -374,7 +424,7 @@
       ondone={() => {
         showSetup = false;
         setupError = null;
-        sidebarOpen = wide || !workspace.active;
+        sidebarOpen = wide ? !settings.sidebarCollapsed : !workspace.active;
         processOpenRequests();
         void importer.run();
       }}
@@ -387,8 +437,10 @@
         type="button"
         class="ot-press rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         aria-label={sidebarOpen ? t("app.hideList") : t("app.showList")}
+        title={wide ? (sidebarOpen ? t("sidebar.collapse") : t("sidebar.expand")) : undefined}
         aria-expanded={sidebarOpen}
-        onclick={() => (sidebarOpen = !sidebarOpen)}
+        data-testid="toggle-sidebar"
+        onclick={toggleSidebar}
       >
         <Icon name="menu" />
       </button>
@@ -628,6 +680,22 @@
   <MoveReviewDialog request={moveReview.request} />
 {/if}
 <ConfirmDialog />
+{#if fileDrop}
+  <div
+    class="pointer-events-none fixed inset-2 z-[60] flex items-center justify-center rounded-2xl border-2 border-dashed border-sky-500 bg-sky-500/10"
+    data-testid="file-drop"
+    transition:fade={{ duration: 120 }}
+  >
+    <div class="rounded-xl bg-white px-5 py-3 text-center shadow-xl dark:bg-zinc-900">
+      <p class="flex items-center justify-center gap-2 text-sm font-medium">
+        <Icon name="fileImport" class="h-4 w-4 text-sky-600" />
+        {t("intake.dropHere", { folder: workspace.folderLabel(fileDrop.folder) })}
+      </p>
+      <p class="mt-1 text-xs text-zinc-500">{t("intake.dropHint")}</p>
+    </div>
+  </div>
+{/if}
+
 <Toasts />
 
 {#if scanner.active}

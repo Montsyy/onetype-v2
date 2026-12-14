@@ -21,10 +21,12 @@
   import { fade, sheet, slide } from "../motion";
   import { confirmation } from "../stores/confirm.svelte";
   import { peers } from "../stores/peers.svelte";
+  import { AUTO_SYNC_INTERVALS, settings, type AutoSyncInterval } from "../stores/settings.svelte";
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import ConflictReview from "./ConflictReview.svelte";
   import Icon from "./Icon.svelte";
+  import Segmented from "./Segmented.svelte";
   import Toggle from "./Toggle.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -47,6 +49,21 @@
   const formattedCode = $derived(pairCode ? `${pairCode.code.slice(0, 3)} ${pairCode.code.slice(3)}` : "");
   const unresolved = $derived(preview ? preview.conflicts.filter((item) => !choices[item.id]).length : 0);
   const devices = $derived(peers.devices);
+  const intervals = $derived(
+    AUTO_SYNC_INTERVALS.map((value) => ({
+      value: String(value),
+      label:
+        value === 0 ? t("devices.autoSyncOff") : value === 60 ? t("devices.autoSyncHour") : t("devices.autoSyncMinutes", { count: value }),
+    })),
+  );
+
+  $effect(() => {
+    peers.manual = view === "review" || (busy !== null && busy !== "host");
+  });
+
+  function setAutoSync(value: string) {
+    void settings.update("autoSyncMinutes", Number(value) as AutoSyncInterval, true);
+  }
 
   $effect(() => {
     if (view === "host" && pairCode && remaining === 0) {
@@ -201,10 +218,16 @@
   onMount(() => {
     setMulticast(true);
     ticker = setInterval(() => (now = Date.now()), 1000);
-    void load();
+    void load().then(() => {
+      const requested = peers.reviewRequest;
+      peers.reviewRequest = null;
+      const device = requested ? peers.devices.find((item) => item.id === requested) : null;
+      if (device) void sync(device);
+    });
   });
 
   onDestroy(() => {
+    peers.manual = false;
     clearInterval(ticker);
     setMulticast(false);
   });
@@ -300,6 +323,16 @@
             <p class="max-w-sm text-xs">{t("devices.emptyHint")}</p>
           </div>
         {:else}
+          <div class="mb-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" data-testid="auto-sync">
+            <p class="mb-1 text-sm font-medium">{t("devices.autoSync")}</p>
+            <p class="mb-2 text-[11px] text-zinc-500">{t("devices.autoSyncHint")}</p>
+            <Segmented
+              options={intervals}
+              value={String(settings.autoSyncMinutes)}
+              onchange={setAutoSync}
+              label={t("devices.autoSync")}
+            />
+          </div>
           <ul class="space-y-2">
             {#each devices as device (device.id)}
               <li class="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" data-testid="device-item" out:slide={{ duration: 160 }}>

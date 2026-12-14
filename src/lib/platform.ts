@@ -11,6 +11,9 @@ export interface AndroidBridge {
   haptic?(): void;
   printPage?(title: string): void;
   takeOpenRequests?(): string;
+  pickNotes?(): void;
+  takeIncomingFiles?(): string;
+  startFileDrag?(path: string): void;
 }
 
 export interface AndroidOpenRequest {

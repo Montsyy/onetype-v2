@@ -39,6 +39,7 @@ pub const SERVICE_TYPE: &str = "_onetype-peer._tcp.local.";
 pub const INBOX_EVENT: &str = "peers:inbox";
 pub const CHANGED_EVENT: &str = "peers:changed";
 pub const PAIR_EVENT: &str = "peers:paired";
+pub const UNPAIR_EVENT: &str = "peers:unpaired";
 const PAIR_TTL_MS: u64 = 3 * 60 * 1000;
 const PAIR_ATTEMPTS: u32 = 5;
 const MAX_INBOX_FILE: usize = 10 * 1024 * 1024;

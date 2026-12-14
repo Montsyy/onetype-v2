@@ -4,12 +4,14 @@ mod history;
 mod i18n;
 mod images;
 mod import;
+mod intake;
 mod library;
 mod links;
 mod open;
 mod peers;
 mod relocate;
 mod search;
+mod spell;
 mod storage;
 mod tags;
 mod transfer;
@@ -35,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(storage::StorageState::default())
         .manage(transfer::TransferState::default())
         .manage(open::OpenState::default())
@@ -90,7 +93,12 @@ pub fn run() {
             peers::peers_send,
             peers::peers_sync_plan,
             peers::peers_sync_apply,
-            peers::peers_sync_discard
+            peers::peers_sync_discard,
+            spell::spell_check,
+            spell::spell_suggest,
+            intake::intake_paths,
+            intake::intake_file,
+            intake::drag_start
         ])
         .run(tauri::generate_context!())
         .expect("error while running OneType");

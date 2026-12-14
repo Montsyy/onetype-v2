@@ -26,6 +26,7 @@ import type { NoteKind } from "../api/notes";
 import { settings } from "../stores/settings.svelte";
 import { formatKeymap } from "./commands";
 import { createSearchPanel, openReplacePanel } from "./search.svelte";
+import { spellChecker, type SpellConfig } from "./spell";
 
 export interface EditorPhrases {
   placeholder: string;
@@ -37,6 +38,7 @@ export interface EditorConfig {
   dark: boolean;
   lineNumbers: boolean;
   phrases: EditorPhrases;
+  spell?: SpellConfig | null;
 }
 
 export interface LinkOption {
@@ -313,6 +315,7 @@ export class NoteEditor {
   #gutter = new Compartment();
   #mode = new Compartment();
   #phrases = new Compartment();
+  #spell = new Compartment();
   #config: EditorConfig;
   #callbacks: EditorCallbacks;
 
@@ -356,6 +359,7 @@ export class NoteEditor {
         this.#language.of(languageFor(kind, this.#callbacks.links, this.#callbacks.images)),
         this.#gutter.of(gutterFor(numbers)),
         this.#mode.of(modeFor(dark)),
+        this.#spell.of(this.#config.spell ? spellChecker(this.#config.spell) : []),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) this.#callbacks.onChange(update.state.doc.toString());
           if (update.docChanged || update.selectionSet) {
@@ -400,6 +404,17 @@ export class NoteEditor {
     if (this.#config.lineNumbers === enabled) return;
     this.#config.lineNumbers = enabled;
     this.view.dispatch({ effects: this.#gutter.reconfigure(gutterFor(enabled)) });
+  }
+
+  setSpell(spell: SpellConfig | null): void {
+    const current = this.#config.spell;
+    if (current === spell) return;
+    if (current && spell && current.langs.join() === spell.langs.join()) {
+      this.#config.spell = spell;
+      return;
+    }
+    this.#config.spell = spell;
+    this.view.dispatch({ effects: this.#spell.reconfigure(spell ? spellChecker(spell) : []) });
   }
 
   focus(): void {

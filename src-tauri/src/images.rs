@@ -11,7 +11,14 @@ use crate::storage::StorageState;
 
 const MAX_IMAGE: u64 = 25 * 1024 * 1024;
 const ASSETS: &str = "assets";
-const ALLOWED: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
+pub const ALLOWED: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
+
+pub fn is_image_name(name: &str) -> bool {
+    name.rsplit_once('.')
+        .filter(|(base, _)| !base.is_empty())
+        .map(|(_, ext)| ALLOWED.contains(&ext.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

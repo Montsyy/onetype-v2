@@ -71,6 +71,7 @@ onetype-v2/
 │       ├── export.ts               cetak / simpan PDF (#ot-print + window.print / PrintManager) dan ekspor HTML
 │       ├── openWith.ts             Buka dengan OneType: file dari argv Windows dan intent Android
 │       ├── moveFlow.ts             alur pindah: coba langsung, bila bentrok buka tinjauan duplikat
+│       ├── intakeFlow.ts           impor lewat pemilih file, file yang dijatuhkan, seret keluar, toast hasil
 │       ├── i18n/
 │       │   ├── i18n.svelte.ts      t(), plural {n:satu|banyak}, sinkron bahasa ke Rust (app_set_locale)
 │       │   ├── id.ts               teks Bahasa Indonesia (sumber kunci)
@@ -81,7 +82,9 @@ onetype-v2/
 │       │   ├── transfer.ts         command transfer, event, payload QR, pemindai QR
 │       │   ├── relocate.ts         move_check dan move_apply (pindah dengan cek duplikat)
 │       │   ├── importer.ts         import_md_from_downloads
-│       │   └── open.ts             take_pending_opens + event onetype://open-files
+│       │   ├── open.ts             take_pending_opens + event onetype://open-files
+│       │   ├── spell.ts            spell_check dan spell_suggest
+│       │   └── intake.ts           intake_paths, intake_file (body mentah), drag_start
 │       ├── qr/
 │       │   └── decoder.ts          decode frame kamera: BarcodeDetector bila ada, jsQR sebagai cadangan
 │       ├── editor/
@@ -90,6 +93,7 @@ onetype-v2/
 │       │   ├── codemirror.ts       NoteEditor: CodeMirror 6, highlight Markdown, tema, nomor baris
 │       │   ├── search.svelte.ts    panel pencarian kustom (SearchPanel.svelte) di sistem panel CodeMirror
 │       │   ├── commands.ts         toolbar format (judul, tebal, daftar, checklist, tautan, dll)
+│       │   ├── spell.ts            ViewPlugin ejaan: garis bergelombang, menu saran, kamus pribadi
 │       │   └── preview.ts          marked + DOMPurify, highlight kode, gambar lokal, tautan, checklist aktif
 │       ├── stores/
 │       │   ├── settings.svelte.ts  plugin-store (settings.json)
@@ -99,6 +103,8 @@ onetype-v2/
 │       │   ├── confirm.svelte.ts   dialog konfirmasi di dalam aplikasi
 │       │   ├── moveReview.svelte.ts permintaan tinjauan duplikat saat memindahkan (promise)
 │       │   ├── theme.svelte.ts     tema sistem/terang/gelap + warna status bar Android
+│       │   ├── updates.svelte.ts   pemeriksaan rilis terbaru di GitHub sekali sehari
+│       │   ├── peers.svelte.ts     perangkat tepercaya, event, sinkronisasi otomatis berkala
 │       │   └── toast.svelte.ts
 │       └── components/             StorageSetup, Sidebar, NameDialog, MoveDialog, FolderPicker,
 │                                   SendDialog, ReceiveDialog, ConflictReview, DiffView,
@@ -115,7 +121,8 @@ onetype-v2/
     ├── windows/
     │   └── hooks.nsh               hook NSIS: OneType di "Open with" untuk .txt, refresh ikon Explorer
     ├── capabilities/
-    │   └── default.json            core, dialog, store, fs (+ scope dasar)
+    │   └── default.json            core, dialog, store, fs (+ scope dasar), opener (hanya URL repo)
+    ├── dictionaries/               kamus Hunspell en_US (SCOWL) dan id_ID (LibreOffice, LGPL 3.0) beserta lisensinya
     ├── android/
     │   └── MainActivity.kt         template yang disalin ke gen/android saat CI
     ├── icons/                      ikon desktop + android/mipmap-*
@@ -136,6 +143,8 @@ onetype-v2/
         ├── history.rs              riwayat versi di .onetype/history
         ├── trash.rs                tempat sampah di .onetype/trash
         ├── backup.rs               backup_export / backup_import (ZIP)
+        ├── spell.rs                spell_check / spell_suggest (crate spellbook, kamus disematkan)
+        ├── intake.rs               intake_paths / intake_file (impor tanpa menimpa), drag_start (seret keluar)
         ├── peers/
         │   ├── mod.rs              command peers_*, PeerState, pairing, rencana dan penerapan sinkronisasi
         │   ├── auth.rs             HMAC-SHA256 untuk tanda tangan permintaan dan balasan
@@ -283,6 +292,25 @@ Semua data tambahan disimpan di folder tersembunyi `<root>/.onetype/`. `walk_fil
 - **Riwayat versi** (`history.rs`): satu versi paling sering tiap 10 menit, disimpan 30 hari, maksimal 50 versi, minimal 5 tetap disimpan, snapshot maksimal 5 MB.
 - **Tempat sampah** (`trash.rs`): item dipindah ke `.onetype/trash/<id>/` beserta metadata, dihapus permanen setelah 30 hari.
 - **Cadangan ZIP** (`backup.rs`): manifest `onetype-backup.json`, total maksimal 1 GB. Impor tidak pernah menimpa: file identik dilewati, file berbeda disimpan sebagai `nama N.ext`, entri tidak aman dilewati.
+- **Tag di tautan**: `#` yang didahului `](` (misalnya `[teks](#judul)`) bukan tag. Aturan ini ada di `tags.rs` dan `src/lib/tags.ts`, jadi keduanya harus diubah bersama.
+
+## Impor dan seret file
+
+Semua jalur masuk memakai `backup::place`, jadi tidak pernah menimpa: isi identik dilewati, isi berbeda disimpan sebagai `nama N.ext`. Hanya `.md` dan `.txt` yang diterima. Teks dibaca sebagai UTF-8 atau UTF-16 (BOM dibuang), file yang berisi byte NUL ditolak. Batasnya 10 MB per catatan (gambar dalam folder 25 MB), 2000 file, dan 500 MB per impor.
+
+- **Desktop:** tombol **Impor file** memakai dialog `open` (filter md/txt) lalu `intake_paths(paths, folder)`. File yang dijatuhkan ke jendela datang dari `getCurrentWebview().onDragDropEvent` di `App.svelte`. Gambar diserahkan ke editor seperti sebelumnya, jalur lain dikirim ke `intake_paths`. Folder diimpor rekursif (catatan dan gambar saja, nama berawalan titik dilewati), dan folder di dalam root atau yang memuat root ditolak. Folder tujuan diambil dari elemen `[data-drop]` di bawah kursor.
+- **Android:** bridge `pickNotes()` membuka `OpenMultipleDocuments`. File yang dijatuhkan dari aplikasi lain ditangkap `setOnDragListener` di WebView, izin dibuka dengan `requestDragAndDropPermissions`. Keduanya mengisi antrean yang diambil JS lewat `takeIncomingFiles()` (maksimal 100 file), lalu setiap file dikirim ke `intake_file` sebagai body mentah dengan header `x-folder` dan `x-name`.
+- **Seret keluar:** saat catatan diseret di sidebar dan kursor mencapai 4 px dari tepi jendela, seret internal dibatalkan dan `drag_start` dipanggil. File selalu disalin dulu ke `temp/onetype-drag/<ms>/` (dibersihkan setelah 1 jam), jadi yang dijatuhkan adalah salinan. Windows memakai `SHCreateItemFromParsingName`, `BindToHandler(BHID_DataObject)`, dan `SHDoDragDrop` dengan `DROPEFFECT_COPY` di thread utama. Linux memakai `drag_begin_with_coordinates` GTK dengan target `text/uri-list`. Android memakai `startDragAndDrop` dengan URI `FileProvider` (`$packageName.fileprovider`, path cache). Plugin `tauri-plugin-drag` tidak dipakai karena bergantung pada gtk 0.18, sedangkan Tauri memakai gtk 0.19.
+
+## Pemeriksa ejaan
+
+- Kamus Hunspell disematkan dengan `include_str!` dan dimuat sekali per bahasa (`OnceLock`) oleh crate `spellbook`. `en_US` berasal dari paket npm `dictionary-en` 4.0.0 (SCOWL, MIT dan gaya BSD). `id_ID` berasal dari proyek kamus LibreOffice (LGPL 3.0, teks LGPL dan GPL ada di folder `dictionaries`).
+- Sebuah kata dianggap benar bila benar di salah satu bahasa yang dipilih. Apostrof melengkung dinormalisasi, akhiran `'s` dicoba, dan kata berhubung benar bila setiap bagiannya benar. `spell_check` menerima maksimal 4000 kata per panggilan, `spell_suggest` mengembalikan maksimal 6 saran gabungan.
+- Frontend hanya memeriksa rentang yang terlihat, dengan cache per kombinasi bahasa. Kode, URL, HTML, wikilink, tag, email, kata camelCase atau huruf besar semua, dan kata yang menempel pada angka, `_`, `@`, `/`, atau `\` dilewati. Kata di posisi kursor tidak ditandai. Kamus pribadi disimpan di `settings.spellWords`.
+
+## Pemeriksaan versi baru
+
+`updates.svelte.ts` memanggil `https://api.github.com/repos/Montsyy/onetype-v2/releases/latest` dengan `fetch` (CSP `connect-src` mengizinkan `https://api.github.com`). Pemeriksaan pertama 8 detik setelah aplikasi dibuka, lalu dicek setiap 3 jam apakah sudah lewat 24 jam sejak `settings.updateCheckedAt`. Draft dan pre-release diabaikan, versi dibandingkan secara semver. Tombol **Lihat rilis** membuka halaman rilis lewat `tauri-plugin-opener`, yang izinnya dibatasi ke `https://github.com/Montsyy/onetype-v2/*`. URL dari respons yang tidak cocok dengan pola itu diganti URL tag yang dibangun sendiri.
 
 ## Perangkat tepercaya dan sinkronisasi
 
@@ -310,9 +338,13 @@ Semua data tambahan disimpan di folder tersembunyi `<root>/.onetype/`. `walk_fil
 | terhapus | sama dengan base | hapus di perangkat lain |
 | berubah | terhapus, atau sebaliknya | dipertahankan dan disalin ke sisi yang kosong |
 
+Hanya jalur yang lolos `sync::syncable` (`.md`, `.txt`, dan gambar yang didukung) yang masuk manifest, rencana, dan `target()` di server, jadi file lain di folder penyimpanan tidak pernah ikut tersinkron atau diterima.
+
 `peers_sync_apply` menerapkan rencana dengan memeriksa hash di setiap langkah, menyimpan riwayat versi sebelum menimpa catatan, lalu menyimpan base baru di kedua sisi lewat `/v2/sync/commit`. Pilihan konflik: `replace` memakai versi perangkat lain, `keepBoth` menyimpan versi perangkat lain sebagai `nama (Perangkat).ext` di kedua sisi, `skip` memakai versi perangkat ini di kedua sisi. Langkah yang gagal mempertahankan entri base lama sehingga dicoba lagi pada sinkronisasi berikutnya.
 
-**Event.** `peers:inbox` (file masuk), `peers:changed` (perangkat lain mengubah file, frontend memuat ulang pustaka), `peers:paired` (perangkat dipasangkan atau dilepas dari sisi lain).
+**Event.** `peers:inbox` (file masuk), `peers:changed` (perangkat lain mengubah file, frontend memuat ulang pustaka), `peers:paired` (perangkat dipasangkan dari sisi lain), `peers:unpaired` (perangkat lain melepas perangkat ini).
+
+**Sinkronisasi otomatis.** `settings.autoSyncMinutes` bernilai 0, 5, 15, 30, atau 60. Store `peers` memeriksa setiap 30 detik. Bila waktunya tiba, perangkat dipindai, lalu untuk setiap perangkat yang terjangkau dan sakelar sinkronisasinya aktif dibuat rencana. Rencana tanpa konflik langsung diterapkan. Rencana dengan konflik dibuang (`peers_sync_discard`) dan toast **Tinjau** membuka dialog Perangkat tepercaya dengan tinjauan biasa. Sinkronisasi otomatis tidak berjalan selama dialog itu terbuka (`peers.manual`).
 
 ## Auto-Import Download (Android)
 

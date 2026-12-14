@@ -101,7 +101,7 @@ fn safe_rel(name: &Path) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn same(path: &Path, content: &[u8]) -> bool {
+pub(crate) fn same(path: &Path, content: &[u8]) -> bool {
     fs::metadata(path)
         .map(|meta| meta.len() == content.len() as u64)
         .unwrap_or(false)
@@ -110,7 +110,7 @@ fn same(path: &Path, content: &[u8]) -> bool {
             .unwrap_or(false)
 }
 
-fn place(target: &Path, content: &[u8]) -> AppResult<Option<PathBuf>> {
+pub(crate) fn place(target: &Path, content: &[u8]) -> AppResult<Option<PathBuf>> {
     if same(target, content) {
         return Ok(None);
     }

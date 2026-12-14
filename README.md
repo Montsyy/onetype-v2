@@ -34,12 +34,14 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Find and replace** with match case, whole word, and regular expressions.
 - **Search inside every note** from the file list, with results that jump straight to the matching line.
 - **Links between notes** with `[[Note name]]`. Links stay correct when you rename or move a note.
+- **Import and drag and drop:** add `.md` and `.txt` files from anywhere with **Import files**, drop them onto the window, or drag a note out of the window to copy it somewhere else.
+- **Spell check** for Indonesian and English, with suggestions and a personal dictionary. It works offline.
 - **Images:** paste, drag in, or insert pictures. They are saved next to the note in an `assets` folder.
 - **Tags and favorites:** write `#tag` in a note to filter by it, and pin the notes you use most.
 - **Version history:** earlier versions of each note are kept for 30 days and can be restored.
 - **Trash:** deleted notes and folders can be restored for 30 days.
 - **ZIP backup:** export the whole library to one file and import it again without overwriting anything.
-- **Trusted devices and two-way sync:** pair a device once with a code, then send notes without a code and keep both libraries in sync over Wi-Fi.
+- **Trusted devices and two-way sync:** pair a device once with a code, then send notes without a code and keep both libraries in sync over Wi-Fi, by hand or automatically on a schedule.
 - **Print, save as PDF, or export to HTML** from the note actions menu.
 - **Open with OneType:** double-click a `.md` file in File Explorer on Windows, open it from your file manager on Linux, or use **Open with** and **Share** on Android.
 - **Send notes between devices** over Wi-Fi or a hotspot with a 6-digit code or a QR code.
@@ -47,6 +49,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - **Auto-import** of `.md` files from the Download folder on Android.
 - **Light and dark themes**, adjustable font size, line numbers, and optional animations.
 - **English and Indonesian**, switchable at any time without restarting.
+- **New version notice:** OneType tells you when a new release is out on GitHub. You can turn this off.
 
 ## Contents
 
@@ -54,7 +57,9 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - [Download and install](#download-and-install)
 - [Getting started: choose a storage folder](#getting-started-choose-a-storage-folder)
 - [Managing notes and folders](#managing-notes-and-folders)
+- [Importing files and drag and drop](#importing-files-and-drag-and-drop)
 - [Writing and formatting](#writing-and-formatting)
+- [Spell check](#spell-check)
 - [Outline](#outline)
 - [Find and replace](#find-and-replace)
 - [Searching inside all notes](#searching-inside-all-notes)
@@ -71,6 +76,7 @@ OneType is an app for writing and managing `.md` (Markdown) and `.txt` notes on 
 - [Backup and restore](#backup-and-restore)
 - [Auto-import from the Download folder (Android)](#auto-import-from-the-download-folder-android)
 - [Appearance and settings](#appearance-and-settings)
+- [New version notice](#new-version-notice)
 - [English and Indonesian](#english-and-indonesian)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [FAQ and troubleshooting](#faq-and-troubleshooting)
@@ -137,6 +143,7 @@ The file list shows the contents of your storage folder as a folder tree. Click 
 - The **Search files...** box searches by file or folder name.
 - The **Recent / Name** button changes the sort order.
 - The **Reload** button (circular arrow icon) refreshes the list. The list also refreshes automatically when you return to the OneType window.
+- The menu button in the top left corner hides or shows the whole file list panel. On Windows and Linux the app remembers whether the panel was hidden the next time you open it.
 
 > Deleting a file or folder is permanent. OneType always asks for confirmation first.
 
@@ -175,6 +182,27 @@ You can move a file or folder without opening the **⋯** menu:
   <img src="docs/screenshots/08-android-list.png" alt="File list on Android" width="260">
 </p>
 
+## Importing files and drag and drop
+
+You don't have to copy notes into the storage folder by hand. Every way of adding files below **copies** them, so the originals stay where they are, and nothing in your library is ever overwritten:
+
+- A file with the same name and the same content is skipped.
+- A file with the same name but different content is saved with a new name, such as `note 2.md`.
+- Files that aren't `.md` or `.txt` are skipped and listed in the notification.
+
+**Import files**
+
+Press the **Import files** button (the file icon with an arrow, next to **New file**) and pick one or more `.md` or `.txt` files. They are added to the folder you last clicked in the file list, or to the main folder. When it's done, a notification says how many were added, and **Open** opens the first one.
+
+**Dropping files onto the window**
+
+- **Windows and Linux:** drag `.md` or `.txt` files, or whole folders, from File Explorer or your file manager onto the OneType window. A panel shows where they will go. Drop them on a folder in the file list to put them in that folder, or anywhere else to use the current folder. Inside a dropped folder, only notes and images are copied, and hidden folders are skipped. Images dropped onto the editor are still inserted into the note, as before.
+- **Android:** in split screen or on a tablet, drag files from another app, such as Files, onto OneType.
+
+**Dragging a note out of OneType**
+
+Drag a note in the file list (on Android, press and hold it first) and move it to the edge of the window. The hint **Drag outside the window to copy** shows while you drag. Once you reach the edge, keep dragging and drop it wherever you like, such as the desktop, a folder, an email, or a chat app. The note is copied there and stays in your library. Dropping it back inside the file list moves it between folders as usual.
+
 ## Writing and formatting
 
 Notes are saved automatically whenever you stop typing, so there is no save button to remember. You can still press `Ctrl+S` to save right away.
@@ -192,6 +220,13 @@ Notes are saved automatically whenever you stop typing, so there is no save butt
   &nbsp;
   <img src="docs/screenshots/10-android-preview.png" alt="Preview on Android" width="260">
 </p>
+
+## Spell check
+
+OneType checks your spelling in Indonesian and English as you type. Misspelled words get a red wavy underline. Right-click the word (on Android, tap it) to see suggestions, then choose one to replace the word. Choose **Add to dictionary** to stop marking a word you use often, such as a name or a term. The dictionaries are built into the app, so spell check works offline and your text never leaves your device.
+
+- Code, links, `[[note links]]`, `#tags`, email addresses, and words with numbers or mixed capitals are not checked. The word you are typing is not marked until you move on.
+- In **Settings > Preferences** you can turn spell check off, choose **Indonesia**, **English**, or **Both**, and see or clear your personal dictionary.
 
 ## Outline
 
@@ -254,7 +289,7 @@ Each image is saved in an `assets` folder next to the note, and a Markdown image
 
 ## Tags and favorites
 
-Write `#tag` anywhere in a note, for example `#work` or `#study/thesis`. Tags appear above the file list. Press one to show only the notes with that tag, and press it again to show everything. A tag like `#study` also matches `#study/thesis`. Tags inside code blocks and headings are ignored. In Preview, tags can be clicked too.
+Write `#tag` anywhere in a note, for example `#work` or `#study/thesis`. Tags appear above the file list. A `#` inside a link, such as `[part two](#part-two)`, is not a tag. If you have many tags, press the **Tags** header to collapse the list; the tag you are filtering by stays visible, and pressing it clears the filter. The list scrolls when it gets long, and whether it is collapsed is remembered. Press one to show only the notes with that tag, and press it again to show everything. A tag like `#study` also matches `#study/thesis`. Tags inside code blocks and headings are ignored. In Preview, tags can be clicked too.
 
 To pin a note, choose **Add to favorites** in the **⋯** menu of a file or of the open note. Favorites appear at the top of the file list and follow the note when it's renamed or moved.
 
@@ -408,6 +443,14 @@ If there is anything to do, you see a summary first. When the same file was chan
 
 Press **Sync now** to apply, or **Cancel** to change nothing. Every note that gets overwritten is saved to its version history first.
 
+Only notes (`.md` and `.txt`) and images in your library are synced. Other files, such as programs or archives in the storage folder, are never copied to the other device.
+
+**Auto sync**
+
+Under **Auto sync** in **Trusted devices**, choose how often OneType syncs on its own: **Off**, **5 min**, **15 min**, **30 min**, or **1 hour**. Each time, it syncs with every reachable device that has **Sync** turned on, and a short notification says how many files were updated. When the same file was changed on both devices, nothing is applied; you get a notification with **Review**, which opens the summary above so you can choose. Auto sync pauses while the **Trusted devices** window is open.
+
+When the other device removes this one from its trusted devices, you get a notification saying so.
+
 ![Reviewing a sync before applying it](docs/screenshots/33-sync-review.png)
 
 **Sending to a trusted device**
@@ -445,6 +488,8 @@ Press the **Settings** icon (the sliders icon) in the top right corner to open t
 - **Preferences**
   - **Line numbers** in the editor.
   - **Animations:** transitions and motion effects across the app, for example when opening windows, expanding folders, or switching themes. Turn them off if you prefer instant changes without effects. If your device is set to reduce motion, this option is off by default.
+  - **Spell check** and **Spelling languages**, plus your personal dictionary. See [Spell check](#spell-check).
+  - **Check for new versions** and **Check now**. See [New version notice](#new-version-notice).
   - **Auto-import Downloads** and **Scan Downloads now** (Android only).
 - **Library:** Trusted devices, Trash, Export backup (ZIP), and Import backup (ZIP).
 - **About & terms:** app version, Terms and Conditions, and license.
@@ -456,6 +501,12 @@ Windows such as Trash or Send close when you press `Esc` or click anywhere outsi
 ![Library settings](docs/screenshots/35-settings-library.png)
 
 ![Dark theme with the Appearance section open](docs/screenshots/07-dark-theme.png)
+
+## New version notice
+
+Once a day, a few seconds after you open OneType, the app asks GitHub for the latest release. If a newer version is out, a notification shows the new version number, and **View release** opens the release page in your browser, where you can download it. OneType never downloads or installs anything by itself.
+
+To check right away, open **Settings > Preferences** and press **Check now**. To stop checking, turn off **Check for new versions**. The request goes to `api.github.com` and contains no notes or personal data. Without an internet connection, nothing happens.
 
 ## English and Indonesian
 
@@ -495,7 +546,7 @@ On Android, files opened or shared from other apps are copied into your storage 
 Another app is set as the default for `.md` files. Right-click the file, choose **Open with**, then **Choose another app**, pick **OneType**, and tick **Always use this app**. The portable version of OneType does not register itself for `.md` files.
 
 **Does OneType need the internet?**
-No. Every feature works offline. Sending notes only uses the local network (Wi-Fi or hotspot) and never goes through a server.
+No. Every feature works offline, including spell check. Sending and syncing notes only use the local network (Wi-Fi or hotspot) and never go through a server. The only time OneType goes online is the daily [new version check](#new-version-notice), which you can turn off.
 
 **The receiver can't find the sender.**
 - Make sure both devices are connected to the same Wi-Fi network or hotspot.
@@ -528,6 +579,12 @@ The destination already had files with the same names and you chose **Don't move
 **Trusted devices can't reach each other.**
 Both devices need OneType open and the same Wi-Fi network or hotspot. On Windows, allow OneType in Windows Firewall for **Private** networks. Trusted devices use TCP port 47232 and UDP port 47233, so allow those on Linux firewalls such as `ufw`.
 
+**A program or other file from my storage folder showed up on my other device.**
+Older versions synced every file in the storage folder. Since 2.1.0, only notes and images are synced. Files that were already copied stay where they are, so delete them on the other device yourself.
+
+**A word is marked as misspelled but it is correct.**
+Right-click it (on Android, tap it) and choose **Add to dictionary**. You can also set **Spelling languages** to only the language you write in.
+
 **I lost a phone that was paired.**
 Open **Trusted devices** on your other devices and press **Remove** next to it. It can no longer send to them or sync with them.
 
@@ -537,6 +594,8 @@ Up to 100 files per transfer, 10 MB per file, and 50 MB in total. Only `.md` and
 ## License and terms
 
 OneType is released under the [MIT License](LICENSE). Use of the app is governed by the [Terms and Conditions](TERMS.en.md) ([Indonesian version](TERMS.md)), which cover data and privacy, device permissions, transfers over the local network, Auto-import Downloads, and limitation of liability.
+
+The spell check dictionaries are third-party components with their own licenses: the English dictionary comes from SCOWL (MIT and BSD style licenses), and the Indonesian dictionary comes from the LibreOffice dictionaries project (LGPL 3.0). Their license texts are in [`src-tauri/dictionaries`](src-tauri/dictionaries).
 
 Both documents can also be read in the app under **Settings > About & terms**, along with the app version and the open source components it uses. A link in the terms that points to the MIT License opens the **License** tab directly, and the documents follow the app's current language.
 

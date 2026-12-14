@@ -1,8 +1,8 @@
 # OneType Terms and Conditions
 
-Last updated: December 13, 2026
+Last updated: December 14, 2026
 
-These Terms and Conditions govern your use of the OneType app (the "App") for Windows and Android. By installing or using the App, you agree to the following terms. If you do not agree, please do not install or use the App.
+These Terms and Conditions govern your use of the OneType app (the "App") for Windows, Linux, and Android. By installing or using the App, you agree to the following terms. If you do not agree, please do not install or use the App.
 
 ## 1. About the App
 
@@ -12,13 +12,15 @@ OneType is a fully offline editor for `.md` (Markdown) and `.txt` notes, with a 
 
 OneType's source code is released under the [MIT License](LICENSE). Your rights to use, copy, modify, and distribute this software are governed by that license. If this document and the MIT License differ regarding those rights, the MIT License prevails.
 
-The App also includes third-party open source components, including Tauri, Svelte, CodeMirror, marked, DOMPurify, qrcode, and jsQR. Each component remains subject to its own license.
+The App also includes third-party open source components, including Tauri, Svelte, CodeMirror, marked, DOMPurify, qrcode, jsQR, and spellbook, as well as spell check dictionaries: the English dictionary from SCOWL (MIT and BSD style licenses) and the Indonesian dictionary from the LibreOffice dictionaries project (GNU LGPL 3.0). Each component remains subject to its own license.
 
 ## 3. Data and privacy
 
 - OneType requires no account and does not collect, transmit, or sell your data. The App contains no ads, analytics, or telemetry.
 - Notes are stored as regular files in the storage folder you choose, and the App's settings are stored on your own device. All notes you create remain yours.
-- The App does not need the internet. Images from the internet are not loaded and external links are not opened. The network is only used for the Send and Receive features on the local network (see section 5).
+- The App does not need the internet. Images from the internet are not loaded and external links are not opened. The local network is only used for Send, Receive, trusted devices, and sync (see section 5).
+- The only internet request is the new version check: once a day, the App asks `api.github.com` for the latest OneType release. The request contains no notes or personal data, although GitHub receives your IP address as with any internet request. You can turn it off in **Settings > Preferences > Check for new versions**. The release page only opens in your browser when you press **View release**.
+- Spell check runs entirely on your device. Words in your notes and your personal dictionary are never sent anywhere.
 
 ## 4. Device permissions
 

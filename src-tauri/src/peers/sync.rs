@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::auth::sha256_hex;
 use crate::error::AppResult;
 use crate::history;
+use crate::images::is_image_name;
 use crate::library::{self, invalid, meta_dir};
 use crate::transfer::note_extension;
 use crate::trash;
@@ -56,10 +57,15 @@ impl HashCache {
     }
 }
 
+pub fn syncable(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    note_extension(name).is_some() || is_image_name(name)
+}
+
 pub fn manifest(root: &Path, cache: &HashCache) -> Vec<Entry> {
     let mut entries = Vec::new();
     library::walk_files(root, |path, rel| {
-        if entries.len() >= MAX_SYNC_ENTRIES {
+        if entries.len() >= MAX_SYNC_ENTRIES || !syncable(rel) {
             return;
         }
         let Ok(meta) = fs::metadata(path) else {
@@ -105,15 +111,17 @@ pub fn forget_base(root: &Path, peer: &str) {
 pub fn plan(local: &[Entry], remote: &[Entry], base: &HashMap<String, String>) -> Plan {
     let local_map: HashMap<&str, &str> = local
         .iter()
+        .filter(|e| syncable(&e.rel))
         .map(|e| (e.rel.as_str(), e.hash.as_str()))
         .collect();
     let remote_map: HashMap<&str, &str> = remote
         .iter()
+        .filter(|e| syncable(&e.rel))
         .map(|e| (e.rel.as_str(), e.hash.as_str()))
         .collect();
     let mut keys: BTreeSet<&str> = local_map.keys().copied().collect();
     keys.extend(remote_map.keys().copied());
-    keys.extend(base.keys().map(String::as_str));
+    keys.extend(base.keys().map(String::as_str).filter(|rel| syncable(rel)));
     let mut result = Plan::default();
     for rel in keys {
         let mine = local_map.get(rel).copied();
@@ -156,6 +164,7 @@ pub fn target(root: &Path, rel: &str) -> AppResult<PathBuf> {
     if rel.is_empty()
         || library::is_hidden_rel(rel)
         || rel.split('/').any(|part| part.ends_with(".onetype-tmp"))
+        || !syncable(rel)
     {
         return Err(bad());
     }
@@ -300,6 +309,37 @@ mod tests {
         assert_eq!(plan.delete_local, vec!["deleted-remote.md"]);
         assert_eq!(plan.delete_remote, vec!["deleted-local.md"]);
         assert_eq!(plan.conflicts, vec!["both.md", "first.md"]);
+    }
+
+    #[test]
+    fn only_supported_files_sync() {
+        assert!(syncable("Kuliah/catatan.md"));
+        assert!(syncable("a.TXT"));
+        assert!(syncable("Kuliah/assets/diagram.png"));
+        assert!(!syncable("setup.exe"));
+        assert!(!syncable("Kuliah/data.zip"));
+        assert!(!syncable(".md"));
+        let local = vec![entry("app.exe", "e1"), entry("a.md", "a")];
+        let remote = vec![entry("tool.exe", "e2"), entry("lib.dll", "d")];
+        let base: HashMap<String, String> = [("old.exe", "o"), ("lib.dll", "d")]
+            .into_iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        let plan = plan(&local, &remote, &base);
+        assert_eq!(plan.push, vec!["a.md"]);
+        assert!(
+            plan.pull.is_empty() && plan.delete_local.is_empty() && plan.delete_remote.is_empty()
+        );
+        let root = library::temp_root("sync-filter");
+        fs::write(root.join("a.md"), "a").unwrap();
+        fs::write(root.join("setup.exe"), "x").unwrap();
+        let rels: Vec<String> = manifest(&root, &HashCache::default())
+            .into_iter()
+            .map(|e| e.rel)
+            .collect();
+        assert_eq!(rels, vec!["a.md"]);
+        assert!(target(&root, "setup.exe").is_err());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

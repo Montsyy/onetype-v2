@@ -5,8 +5,11 @@
     settings,
     type EditorFont,
     type Language,
+    type SpellLanguages,
     type ThemePreference,
   } from "../stores/settings.svelte";
+  import { updates } from "../stores/updates.svelte";
+  import { toasts } from "../stores/toast.svelte";
   import { canImportDownloads } from "../api/importer";
   import { LANGUAGES, t } from "../i18n/i18n.svelte";
   import { fade, fly, pop, withViewTransition } from "../motion";
@@ -43,6 +46,7 @@
     [
       settings.lineNumbers ? t("settings.lineNumbers") : null,
       settings.animations ? t("settings.animations") : null,
+      settings.spellCheck ? t("settings.spellCheck") : null,
       canImportDownloads && settings.autoImportDownloads ? t("settings.autoImport") : null,
     ]
       .filter(Boolean)
@@ -66,6 +70,17 @@
     { value: "mono", label: "Monospace", class: "font-mono" },
     { value: "sans", label: "Sans", class: "font-sans" },
   ];
+
+  const spellOptions = $derived<{ value: SpellLanguages; label: string }[]>([
+    { value: "id", label: "Indonesia" },
+    { value: "en", label: "English" },
+    { value: "both", label: t("settings.spellBoth") },
+  ]);
+
+  function clearSpellWords() {
+    void settings.update("spellWords", [], true);
+    toasts.show(t("settings.spellCleared"));
+  }
 
   function setFontSize(size: number) {
     void settings.update("fontSize", Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, size)));
@@ -231,6 +246,57 @@
                   checked={settings.animations}
                   onchange={(checked) => settings.update("animations", checked, true)}
                 />
+              </div>
+
+              <div class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                <Toggle
+                  label={t("settings.spellCheck")}
+                  description={t("settings.spellCheckHint")}
+                  checked={settings.spellCheck}
+                  onchange={(checked) => settings.update("spellCheck", checked, true)}
+                />
+                {#if settings.spellCheck}
+                  <div data-testid="spell-languages">
+                    <p class="mb-1.5 text-xs font-medium text-zinc-500">{t("settings.spellLanguages")}</p>
+                    <Segmented
+                      options={spellOptions}
+                      value={settings.spellLanguages}
+                      onchange={(value) => settings.update("spellLanguages", value, true)}
+                      label={t("settings.spellLanguages")}
+                    />
+                  </div>
+                  {#if settings.spellWords.length > 0}
+                    <div class="flex items-center justify-between gap-2 text-xs text-zinc-500">
+                      <span>{t("settings.spellWords", { count: settings.spellWords.length })}</span>
+                      <button
+                        type="button"
+                        class="ot-press rounded-md px-2 py-1 font-medium text-sky-700 hover:bg-zinc-100 dark:text-sky-400 dark:hover:bg-zinc-800"
+                        onclick={clearSpellWords}
+                      >
+                        {t("settings.spellClear")}
+                      </button>
+                    </div>
+                  {/if}
+                {/if}
+              </div>
+
+              <div class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                <Toggle
+                  label={t("settings.updateCheck")}
+                  description={t("settings.updateCheckHint")}
+                  checked={settings.updateCheck}
+                  onchange={(checked) => settings.update("updateCheck", checked, true)}
+                />
+                <button
+                  type="button"
+                  data-testid="update-check"
+                  class="ot-press flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  disabled={updates.checking}
+                  onclick={() => updates.check(true)}
+                >
+                  <Icon name="refresh" class="h-4 w-4 {updates.checking ? 'ot-spin' : ''}" />
+                  {updates.checking ? t("settings.updateChecking") : t("settings.updateNow")}
+                </button>
               </div>
 
               {#if canImportDownloads}

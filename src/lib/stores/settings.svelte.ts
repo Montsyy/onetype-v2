@@ -5,6 +5,10 @@ export type ViewMode = "edit" | "split" | "preview";
 export type ThemePreference = "system" | "light" | "dark";
 export type EditorFont = "mono" | "sans";
 export type Language = "id" | "en";
+export type SpellLanguages = "id" | "en" | "both";
+export type AutoSyncInterval = 0 | 5 | 15 | 30 | 60;
+
+export const AUTO_SYNC_INTERVALS: AutoSyncInterval[] = [0, 5, 15, 30, 60];
 
 export interface SettingsData {
   storageDir: string | null;
@@ -25,6 +29,14 @@ export interface SettingsData {
   searchRegexp: boolean;
   receiveKeepFolders: boolean;
   favorites: string[];
+  spellCheck: boolean;
+  spellLanguages: SpellLanguages;
+  spellWords: string[];
+  updateCheck: boolean;
+  updateCheckedAt: number;
+  autoSyncMinutes: AutoSyncInterval;
+  sidebarCollapsed: boolean;
+  tagsCollapsed: boolean;
 }
 
 export const FONT_SIZE_MIN = 12;
@@ -57,6 +69,14 @@ const DEFAULTS: SettingsData = {
   searchRegexp: false,
   receiveKeepFolders: false,
   favorites: [],
+  spellCheck: true,
+  spellLanguages: "both",
+  spellWords: [],
+  updateCheck: true,
+  updateCheckedAt: 0,
+  autoSyncMinutes: 0,
+  sidebarCollapsed: false,
+  tagsCollapsed: false,
 };
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
@@ -85,6 +105,14 @@ class Settings {
   searchRegexp = $state(DEFAULTS.searchRegexp);
   receiveKeepFolders = $state(DEFAULTS.receiveKeepFolders);
   favorites = $state<string[]>([]);
+  spellCheck = $state(DEFAULTS.spellCheck);
+  spellLanguages = $state<SpellLanguages>(DEFAULTS.spellLanguages);
+  spellWords = $state<string[]>([]);
+  updateCheck = $state(DEFAULTS.updateCheck);
+  updateCheckedAt = $state(DEFAULTS.updateCheckedAt);
+  autoSyncMinutes = $state<AutoSyncInterval>(DEFAULTS.autoSyncMinutes);
+  sidebarCollapsed = $state(DEFAULTS.sidebarCollapsed);
+  tagsCollapsed = $state(DEFAULTS.tagsCollapsed);
 
   async load(): Promise<void> {
     const entries = await Promise.all(
@@ -114,6 +142,19 @@ class Settings {
     this.favorites = Array.isArray(raw.favorites)
       ? raw.favorites.filter((item): item is string => typeof item === "string")
       : [];
+    this.spellCheck = raw.spellCheck !== false;
+    this.spellLanguages = oneOf(raw.spellLanguages, ["id", "en", "both"], DEFAULTS.spellLanguages);
+    this.spellWords = Array.isArray(raw.spellWords)
+      ? raw.spellWords.filter((item): item is string => typeof item === "string")
+      : [];
+    this.updateCheck = raw.updateCheck !== false;
+    this.updateCheckedAt = Number.isFinite(Number(raw.updateCheckedAt)) ? Number(raw.updateCheckedAt) : 0;
+    const interval = Number(raw.autoSyncMinutes);
+    this.autoSyncMinutes = AUTO_SYNC_INTERVALS.includes(interval as AutoSyncInterval)
+      ? (interval as AutoSyncInterval)
+      : DEFAULTS.autoSyncMinutes;
+    this.sidebarCollapsed = raw.sidebarCollapsed === true;
+    this.tagsCollapsed = raw.tagsCollapsed === true;
     const size = Number(raw.fontSize);
     this.fontSize = Number.isFinite(size)
       ? Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)))

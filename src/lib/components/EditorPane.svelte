@@ -15,6 +15,7 @@
   import { animateIn } from "../motion";
   import { settings } from "../stores/settings.svelte";
   import { themeState } from "../stores/theme.svelte";
+  import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
 
@@ -54,6 +55,18 @@
   const words = $derived(workspace.content.match(/\S+/g)?.length ?? 0);
   const characters = $derived(workspace.content.length);
   const phrases = $derived({ placeholder: t("editor.placeholder"), label: t("editor.label") });
+  const spellLangs = $derived(
+    !settings.spellCheck ? null : settings.spellLanguages === "both" ? ["id", "en"] : [settings.spellLanguages],
+  );
+  const spell = $derived(spellLangs ? { langs: spellLangs, ignored: () => settings.spellWords, onAdd: addSpellWord } : null);
+
+  function addSpellWord(word: string) {
+    const lower = word.toLowerCase();
+    if (!settings.spellWords.some((item) => item.toLowerCase() === lower)) {
+      void settings.update("spellWords", [...settings.spellWords, word], true);
+    }
+    toasts.show(t("spell.added", { word }));
+  }
 
   $effect(() => {
     const target = host;
@@ -62,7 +75,7 @@
         new NoteEditor(
           target,
           workspace.content,
-          { kind, dark: themeState.dark, lineNumbers: settings.lineNumbers, phrases },
+          { kind, dark: themeState.dark, lineNumbers: settings.lineNumbers, phrases, spell },
           {
             links: {
               options: () => {
@@ -132,6 +145,7 @@
   $effect(() => editor?.setDark(themeState.dark));
   $effect(() => editor?.setLineNumbers(settings.lineNumbers));
   $effect(() => editor?.setPhrases(phrases));
+  $effect(() => editor?.setSpell(spell));
 
   function run(action: FormatAction) {
     if (editor) runFormat(editor.view, action);

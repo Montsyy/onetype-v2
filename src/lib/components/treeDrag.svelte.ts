@@ -9,6 +9,7 @@ export interface TreeDragOptions {
   drop: (item: DragItem, target: string) => void;
   expand: (rel: string) => void;
   start?: () => void;
+  exportOut?: (item: DragItem) => boolean;
 }
 
 const HOLD_MS = 420;
@@ -17,6 +18,7 @@ const MOUSE_SLOP = 5;
 const EDGE = 56;
 const MAX_SPEED = 14;
 const EXPAND_MS = 700;
+const WINDOW_EDGE = 4;
 
 export function dragSource(item: DragItem): string {
   return item.kind === "note" ? item.note.folder : item.folder.parent;
@@ -163,8 +165,25 @@ export class TreeDrag {
       return;
     }
     event.preventDefault();
+    if (this.#leaving()) {
+      const item = this.item;
+      suppressNextClick();
+      this.cancel();
+      this.#options.exportOut?.(item);
+      return;
+    }
     this.#locate();
   };
+
+  #leaving(): boolean {
+    if (this.item?.kind !== "note" || !this.#options.exportOut) return false;
+    return (
+      this.x <= WINDOW_EDGE ||
+      this.y <= WINDOW_EDGE ||
+      this.x >= window.innerWidth - WINDOW_EDGE ||
+      this.y >= window.innerHeight - WINDOW_EDGE
+    );
+  }
 
   #up = (event: PointerEvent) => {
     if (event.pointerId !== this.#pointer) return;

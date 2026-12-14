@@ -19,6 +19,7 @@
   import { searchNotes, type LineMatch, type SearchHit } from "../api/search";
   import Icon, { type IconName } from "./Icon.svelte";
   import { dragName, dragSource, TreeDrag, type DragItem } from "./treeDrag.svelte";
+  import { dragOut, pickAndImport } from "../intakeFlow";
 
   let {
     oncreate,
@@ -108,7 +109,7 @@
   const rootSelected = $derived(workspace.currentFolder === "");
 
   const drag = new TreeDrag({
-    enabled: () => !searching && workspace.folders.length > 0,
+    enabled: () => !searching,
     resolve: (key) => {
       if (key.startsWith("n:")) {
         const note = workspace.notes.find((item) => item.path === key.slice(2));
@@ -120,6 +121,7 @@
     drop: (item, target) => void dropTo(item, target),
     expand: (rel) => void workspace.setExpanded(rel, true),
     start: () => (menuFor = null),
+    exportOut: (item) => (item.kind === "note" && !item.note.external ? dragOut(item.note.path) : false),
   });
 
   const ghostLeft = $derived(Math.max(8, drag.x + (drag.touch ? -24 : 14)));
@@ -467,7 +469,40 @@
       />
     </div>
     {#if workspace.allTags.length > 0 || workspace.tagFilter}
-      <div class="flex flex-wrap items-center gap-1" data-testid="tag-list" aria-label={t("tags.label")}>
+      <div>
+      <button
+        type="button"
+        class="ot-press flex w-full items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        aria-expanded={!settings.tagsCollapsed}
+        title={t("tags.toggle")}
+        data-testid="tags-toggle"
+        onclick={() => settings.update("tagsCollapsed", !settings.tagsCollapsed, true)}
+      >
+        <Icon name="chevron" class="h-3 w-3 transition-transform duration-200 {settings.tagsCollapsed ? '' : 'rotate-90'}" />
+        <span class="flex-1 text-left">{t("tags.title")}</span>
+        <span class="font-normal tabular-nums">{workspace.allTags.length}</span>
+      </button>
+      {#if settings.tagsCollapsed}
+        {#if workspace.tagFilter}
+          <div class="mt-1 flex">
+            <button
+              type="button"
+              class="ot-press flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-xs text-white"
+              data-testid="tag-active"
+              onclick={() => workspace.setTagFilter(null)}
+            >
+              #{workspace.tagFilter}
+              <Icon name="x" class="h-3 w-3" />
+            </button>
+          </div>
+        {/if}
+      {:else}
+      <div
+        class="mt-1 flex max-h-32 flex-wrap items-center gap-1 overflow-y-auto"
+        data-testid="tag-list"
+        aria-label={t("tags.label")}
+        transition:slide={{ duration: 160 }}
+      >
         {#if workspace.tagFilter && !workspace.allTags.some((tag) => tag.name === workspace.tagFilter)}
           <button
             type="button"
@@ -507,6 +542,8 @@
           </button>
         {/if}
       </div>
+      {/if}
+      </div>
     {/if}
     <div class="flex gap-2">
       <button
@@ -525,6 +562,16 @@
         onclick={() => oncreatefolder(workspace.currentFolder)}
       >
         <Icon name="folderPlus" class="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        class="ot-press flex items-center rounded-lg border border-zinc-200 px-2.5 py-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        aria-label={t("intake.import")}
+        title={t("intake.importTitle", { folder: workspace.folderLabel(workspace.currentFolder) })}
+        data-testid="import-files"
+        onclick={() => void pickAndImport(workspace.currentFolder)}
+      >
+        <Icon name="fileImport" class="h-4 w-4" />
       </button>
       <button
         type="button"
@@ -718,6 +765,9 @@
       <span class="block truncate text-[11px] {drag.target === null ? 'text-zinc-500' : 'text-sky-700 dark:text-sky-300'}">
         {drag.target === null ? t("sidebar.dragHint") : t("sidebar.dropInto", { folder: workspace.folderLabel(drag.target) })}
       </span>
+      {#if item.kind === "note" && drag.target === null}
+        <span class="block truncate text-[11px] text-zinc-400">{t("sidebar.dragOutHint")}</span>
+      {/if}
     </span>
   </div>
 {/if}
