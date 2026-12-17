@@ -407,12 +407,15 @@
           <div class="mb-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800" data-testid="auto-sync">
             <p class="mb-1 text-sm font-medium">{t("devices.autoSync")}</p>
             <p class="mb-2 text-[11px] text-zinc-500">{t("devices.autoSyncHint")}</p>
-            <Segmented
-              options={intervals}
-              value={autoSyncValue}
-              onchange={setAutoSync}
-              label={t("devices.autoSync")}
-            />
+            <div class="@container">
+              <Segmented
+                options={intervals}
+                value={autoSyncValue}
+                onchange={setAutoSync}
+                label={t("devices.autoSync")}
+                layout="grid grid-cols-3 @sm:grid-cols-6"
+              />
+            </div>
             {#if customOpen}
               <div class="mt-2" data-testid="auto-sync-custom" transition:slide={{ duration: 160 }}>
                 <div class="flex flex-wrap items-center gap-2">
