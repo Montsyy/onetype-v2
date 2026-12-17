@@ -1,6 +1,6 @@
 [package]
 name = "onetype"
-version = "2.1.1"
+version = "2.2.0"
 description = "Offline Markdown & plain text editor with LAN file transfer"
 authors = ["OneType"]
 license = "MIT"

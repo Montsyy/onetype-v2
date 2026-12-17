@@ -14,7 +14,7 @@ Editor dan pengelola file `.md` / `.txt` yang 100% offline untuk **Windows** dan
 │  stores/*.svelte.ts ── plugin-store (settings.json: folder, tema, folder terbuka, auto-import)
 │        │                         │                                  │                       │
 │  plugin-dialog (folder picker desktop)   plugin-fs (CRUD file/folder)   getUserMedia + jsQR │
-│  window.OneTypeAndroid (bridge Kotlin: SAF, izin, MulticastLock, cetak, intent Buka dengan)│
+│  window.OneTypeAndroid (bridge Kotlin: SAF, izin, MulticastLock, cetak, Buka dengan, FGS)  │
 └────────────────────────────────────────────┬──────────────────────────────────────────────┘
                                              │ invoke / event (IPC)
 ┌────────────────────────────────────────────┴──────────────────────────────────────────────┐
@@ -57,7 +57,7 @@ onetype-v2/
 ├── svelte.config.js
 ├── tsconfig.json
 ├── scripts/
-│   └── patch-android.mjs           injeksi izin & intent filter AndroidManifest, MainActivity, proguard, ikon
+│   └── patch-android.mjs           injeksi izin, intent filter & service AndroidManifest, MainActivity, SyncService, proguard, ikon
 ├── src/                            frontend
 │   ├── main.ts
 │   ├── App.svelte                  layout, siklus hidup app, dialog, shortcut
@@ -123,7 +123,8 @@ onetype-v2/
     │   └── default.json            core, dialog, store, fs (+ scope dasar)
     ├── dictionaries/               kamus Hunspell en_US (SCOWL) dan id_ID (LibreOffice, LGPL 3.0) beserta lisensinya
     ├── android/
-    │   └── MainActivity.kt         template yang disalin ke gen/android saat CI
+    │   ├── MainActivity.kt         template yang disalin ke gen/android saat CI
+    │   └── SyncService.kt          foreground service agar server perangkat tepercaya tetap terjangkau di latar belakang
     ├── icons/                      ikon desktop + android/mipmap-*
     └── src/
         ├── main.rs
@@ -341,7 +342,7 @@ Hanya jalur yang lolos `sync::syncable` (`.md`, `.txt`, dan gambar yang didukung
 
 **Event.** `peers:inbox` (file masuk), `peers:changed` (perangkat lain mengubah file, frontend memuat ulang pustaka), `peers:paired` (perangkat dipasangkan dari sisi lain), `peers:unpaired` (perangkat lain melepas perangkat ini).
 
-**Sinkronisasi otomatis.** `settings.autoSyncMinutes` bernilai 0, 5, 15, 30, atau 60. Store `peers` memeriksa setiap 30 detik. Bila waktunya tiba, perangkat dipindai, lalu untuk setiap perangkat yang terjangkau dan sakelar sinkronisasinya aktif dibuat rencana. Rencana tanpa konflik langsung diterapkan. Rencana dengan konflik dibuang (`peers_sync_discard`) dan toast **Tinjau** membuka dialog Perangkat tepercaya dengan tinjauan biasa. Sinkronisasi otomatis tidak berjalan selama dialog itu terbuka (`peers.manual`).
+**Sinkronisasi otomatis.** `settings.autoSyncMinutes` berupa bilangan bulat menit: 0 berarti mati, selain itu 1 sampai 1440 (`clampAutoSync`). Dialog Perangkat tepercaya menampilkan preset 5, 15, 30, dan 60 menit serta **Kustom** dengan satuan menit atau jam. Store `peers` memeriksa setiap 15 detik. Bila waktunya tiba, perangkat dipindai, lalu untuk setiap perangkat yang terjangkau dan sakelar sinkronisasinya aktif dibuat rencana. Rencana tanpa konflik langsung diterapkan. Rencana dengan konflik dibuang (`peers_sync_discard`) dan toast **Tinjau** membuka dialog Perangkat tepercaya dengan tinjauan biasa. Sinkronisasi otomatis tidak berjalan selama dialog itu terbuka (`peers.manual`).
 
 ## Auto-Import Download (Android)
 
@@ -374,6 +375,8 @@ Hanya jalur yang lolos `sync::syncable` (`.md`, `.txt`, dan gambar yang didukung
 - Akses folder bebas memakai izin `MANAGE_EXTERNAL_STORAGE` (cocok untuk sideload/pribadi). Aplikasi akan membuka layar pengaturan "Akses semua file" saat pertama memilih folder.
 - Folder dipilih lewat Storage Access Framework, lalu URI dikonversi menjadi path biasa (mis. `/storage/emulated/0/Documents/Catatan`).
 - `MulticastLock` diaktifkan selama dialog Kirim/Terima terbuka agar mDNS/UDP broadcast bisa diterima.
+- `SyncService` adalah foreground service bertipe `connectedDevice` (izin `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `CHANGE_WIFI_STATE`, diinjeksi `patch-android.mjs` bersama elemen `<service>` bertanda `onetype-sync-service`). Selama berjalan, proses tidak dibekukan sistem sehingga server axum perangkat tepercaya tetap menjawab, dan service memegang `WifiLock` serta `MulticastLock`. JS menyalakannya lewat bridge `setBackgroundService(enabled, title, text)` bila `settings.backgroundSync` aktif dan ada perangkat dengan sinkronisasi menyala. Status disimpan di SharedPreferences `onetype-service` dan dipulihkan di `onResume`. `stopWithTask` membuat service berhenti saat aplikasi dihapus dari daftar terbaru, dan `onDestroy` Activity yang `isFinishing` juga menghentikannya. Izin notifikasi Android 13+ diminta sekali.
+- Saat catatan yang terbuka dimuat ulang dari disk (sinkronisasi, pembaruan tautan, pindah), `workspace.docReload` bernilai `disk` atau `restore` dan `EditorPane` memakai `NoteEditor.replace` (transaksi selisih minimal, `Transaction.remote`) alih-alih `setState`. Bila editor sedang fokus, bridge `restartInput()` memanggil `InputMethodManager.restartInput` agar keyboard Android membaca ulang teks.
 - Pemindai QR berjalan di dalam WebView (`getUserMedia` + `jsQR`), bukan plugin native, sehingga tetap berfungsi walau Activity dibuat ulang oleh sistem. Izin kamera diminta saat pertama memindai. Tombol kembali (back) membatalkan pemindaian. QR selain kode OneType diabaikan dan pemindaian berlanjut.
 - Konfirmasi hapus memakai dialog di dalam aplikasi, bukan dialog native, dengan alasan yang sama.
 - `scripts/patch-android.mjs` menambahkan `configChanges` (density, fontScale, colorMode, dan lainnya) agar Activity tidak dibuat ulang saat pengaturan tampilan sistem berubah.

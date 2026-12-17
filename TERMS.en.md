@@ -1,6 +1,6 @@
 # OneType Terms and Conditions
 
-Last updated: December 15, 2026
+Last updated: December 17, 2026
 
 These Terms and Conditions govern your use of the OneType app (the "App") for Windows, Linux, and Android. By installing or using the App, you agree to the following terms. If you do not agree, please do not install or use the App.
 
@@ -30,6 +30,7 @@ The App only requests the permissions its features need:
 - **Camera (Android):** only active while Scan QR is open. Camera images are processed on the device and are never stored or sent anywhere.
 - **Local network:** to find other devices and transfer files over the same Wi-Fi or hotspot. On Windows, the system may ask for Firewall permission the first time you send files.
 - **Vibration (Android):** for brief feedback when a QR code is scanned successfully.
+- **Notifications and foreground service (Android):** when **Stay active in the background** is on, the App runs a service that keeps the device reachable by trusted devices on the local network and shows a notification while that service runs. The service never connects to the internet. You can turn it off in **Trusted devices**.
 
 ## 5. Send and Receive over the local network
 

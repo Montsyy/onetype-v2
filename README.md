@@ -445,7 +445,11 @@ Only notes (`.md` and `.txt`) and images in your library are synced. Other files
 
 **Auto sync**
 
-Under **Auto sync** in **Trusted devices**, choose how often OneType syncs on its own: **Off**, **5 min**, **15 min**, **30 min**, or **1 hour**. Each time, it syncs with every reachable device that has **Sync** turned on, and a short notification says how many files were updated. When the same file was changed on both devices, nothing is applied; you get a notification with **Review**, which opens the summary above so you can choose. Auto sync pauses while the **Trusted devices** window is open.
+Under **Auto sync** in **Trusted devices**, choose how often OneType syncs on its own: **Off**, **5 min**, **15 min**, **30 min**, **1 hour**, or **Custom**. With **Custom**, type any whole number and pick **Minutes** or **Hours**, from 1 minute up to 24 hours; the line below shows the interval in use. Each time, it syncs with every reachable device that has **Sync** turned on, and a short notification says how many files were updated. When the same file was changed on both devices, nothing is applied; you get a notification with **Review**, which opens the summary above so you can choose. Auto sync pauses while the **Trusted devices** window is open.
+
+**Stay active in the background (Android)**
+
+On Android, **Stay active in the background** under **Auto sync** keeps the phone reachable by your trusted devices while you use other apps, so a laptop can still find and sync with it. It is on by default and only runs while at least one trusted device has **Sync** turned on. Android shows a silent **OneType is ready to sync** notification while it runs; tap it to open OneType. On Android 13 or later, OneType asks once for permission to show notifications; if you decline, it still works without the notification. Swiping OneType away from the recent apps list stops it, and the phone counts as offline until you open OneType again.
 
 When the other device removes this one from its trusted devices, you get a notification saying so.
 

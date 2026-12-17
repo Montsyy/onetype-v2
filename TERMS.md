@@ -1,6 +1,6 @@
 # Syarat dan Ketentuan OneType
 
-Terakhir diperbarui: 15 Desember 2026
+Terakhir diperbarui: 17 Desember 2026
 
 Syarat dan Ketentuan ini mengatur pemakaian aplikasi OneType ("Aplikasi") untuk Windows, Linux, dan Android. Dengan memasang atau memakai Aplikasi, Anda menyetujui ketentuan berikut. Jika tidak setuju, mohon untuk tidak memasang atau memakai Aplikasi.
 
@@ -30,6 +30,7 @@ Aplikasi hanya meminta izin yang dibutuhkan fiturnya:
 - **Kamera (Android):** hanya aktif saat Anda membuka Pindai QR. Gambar kamera diproses langsung di perangkat dan tidak disimpan maupun dikirim ke mana pun.
 - **Jaringan lokal:** untuk menemukan perangkat lain dan mentransfer file melalui Wi-Fi atau hotspot yang sama. Di Windows, sistem dapat meminta izin Firewall saat pertama kali Anda mengirim file.
 - **Getar (Android):** untuk umpan balik singkat saat QR berhasil dipindai.
+- **Notifikasi dan layanan latar depan (Android):** bila **Tetap aktif di latar belakang** menyala, Aplikasi menjalankan layanan yang menjaga perangkat tetap bisa dijangkau perangkat tepercaya di jaringan lokal dan menampilkan notifikasi selama layanan itu berjalan. Layanan ini tidak terhubung ke internet. Anda dapat mematikannya di **Perangkat tepercaya**.
 
 ## 5. Kirim dan Terima melalui jaringan lokal
 
