@@ -17,6 +17,7 @@
   import { setMulticast, type Resolution } from "../api/transfer";
   import { errorMessage } from "../errors";
   import { formatModified } from "../format";
+  import { isAndroid } from "../platform";
   import { t } from "../i18n/i18n.svelte";
   import { fade, sheet, slide } from "../motion";
   import { confirmation } from "../stores/confirm.svelte";
@@ -332,6 +333,16 @@
               onchange={setAutoSync}
               label={t("devices.autoSync")}
             />
+            {#if isAndroid}
+              <div class="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800" data-testid="background-sync">
+                <Toggle
+                  label={t("devices.background")}
+                  description={t("devices.backgroundHint")}
+                  checked={settings.backgroundSync}
+                  onchange={(checked) => settings.update("backgroundSync", checked, true)}
+                />
+              </div>
+            {/if}
           </div>
           <ul class="space-y-2">
             {#each devices as device (device.id)}

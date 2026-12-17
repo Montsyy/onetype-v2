@@ -40,6 +40,8 @@ const SAVE_DELAY = 700;
 const SAVE_MAX_WAIT = 4000;
 const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
 
+export type DocReload = "disk" | "restore" | null;
+
 class Workspace {
   dir = $state<StorageDir | null>(null);
   notes = $state<NoteEntry[]>([]);
@@ -54,6 +56,7 @@ class Workspace {
   content = $state("");
   dirty = $state(false);
   docVersion = $state(0);
+  docReload: DocReload = null;
   saveState = $state<SaveState>("idle");
   saveError = $state<string | null>(null);
 
@@ -258,7 +261,7 @@ class Workspace {
       this.content = await readNote(current.path);
       this.active = current;
       this.#knownModified = current.modified;
-      this.docVersion++;
+      this.#bump("disk");
       toasts.show(t("ws.reloaded", { name: current.name }));
     }
   }
@@ -279,7 +282,7 @@ class Workspace {
     this.content = text;
     this.active = { ...active, ...info };
     this.#knownModified = info.modified;
-    this.docVersion++;
+    this.#bump("disk");
     toasts.show(t("ws.reloaded", { name: active.name }));
   }
 
@@ -297,7 +300,7 @@ class Workspace {
       this.saveState = "idle";
       this.saveError = null;
       this.#knownModified = note.modified;
-      this.docVersion++;
+      this.#bump(null);
       return true;
     } catch (error) {
       toasts.show(errorMessage(error), "error");
@@ -452,7 +455,7 @@ class Workspace {
         this.active = { ...current, ...info };
         this.#knownModified = info.modified;
       }
-      this.docVersion++;
+      this.#bump("disk");
     }
     toasts.show(t("links.updated", { links: result.links, files: result.files.length }), "success", 5000);
   }
@@ -575,7 +578,7 @@ class Workspace {
       const text = await readNote(fresh.path);
       if (text !== this.content) {
         this.content = text;
-        this.docVersion++;
+        this.#bump("disk");
         toasts.show(t("ws.reloaded", { name: fresh.name }));
       }
     }
@@ -635,7 +638,7 @@ class Workspace {
     await captureHistory(note.path, true).catch(() => false);
     this.content = text;
     this.dirty = true;
-    this.docVersion++;
+    this.#bump("restore");
     return this.flush();
   }
 
@@ -686,6 +689,11 @@ class Workspace {
     this.#maxWait = null;
   }
 
+  #bump(reload: DocReload): void {
+    this.docReload = reload;
+    this.docVersion++;
+  }
+
   #closeActive(): void {
     this.#clearTimers();
     this.active = null;
@@ -694,7 +702,7 @@ class Workspace {
     this.saveState = "idle";
     this.saveError = null;
     this.#knownModified = 0;
-    this.docVersion++;
+    this.#bump(null);
   }
 }
 

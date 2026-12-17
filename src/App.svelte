@@ -19,7 +19,7 @@
   import { initLanguage, syncBackendLocale, t } from "./lib/i18n/i18n.svelte";
   import { drawer, fade, scale } from "./lib/motion";
   import { processOpenRequests, startOpenWith } from "./lib/openWith";
-  import { isAndroid, onAndroidEvent } from "./lib/platform";
+  import { isAndroid, onAndroidEvent, setAndroidBackgroundService } from "./lib/platform";
   import { importer } from "./lib/stores/importer.svelte";
   import { FONT_SIZE_MAX, FONT_SIZE_MIN, settings, type ViewMode } from "./lib/stores/settings.svelte";
   import { scanner } from "./lib/stores/scanner.svelte";
@@ -111,6 +111,19 @@
   const viewMode = $derived<ViewMode>(
     !isMarkdown ? "edit" : settings.viewMode === "split" && !splitCapable ? "edit" : settings.viewMode,
   );
+
+  const backgroundWanted = $derived(
+    isAndroid && settings.loaded && peers.info !== null
+      ? settings.backgroundSync && peers.devices.some((device) => device.sync)
+      : null,
+  );
+  const backgroundTitle = $derived(t("devices.backgroundTitle"));
+  const backgroundNotice = $derived(t("devices.backgroundNotice"));
+
+  $effect(() => {
+    if (backgroundWanted === null) return;
+    setAndroidBackgroundService(backgroundWanted, backgroundTitle, backgroundNotice);
+  });
 
   $effect(() => {
     document.documentElement.classList.toggle("ot-reduce-motion", !settings.animations);

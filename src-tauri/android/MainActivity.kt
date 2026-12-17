@@ -26,6 +26,7 @@ import android.provider.Settings
 import android.view.DragEvent
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -180,10 +181,12 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    if (backgroundServiceWanted() && !SyncService.running) startBackgroundService()
     emit("onetype:resume", null)
   }
 
   override fun onDestroy() {
+    if (isFinishing) runCatching { stopService(Intent(this, SyncService::class.java)) }
     multicastLock?.takeIf { it.isHeld }?.release()
     multicastLock = null
     webView = null
@@ -408,6 +411,62 @@ class MainActivity : TauriActivity() {
     return lock.isHeld
   }
 
+  private fun servicePrefs() = getSharedPreferences(SERVICE_PREFS, Context.MODE_PRIVATE)
+
+  private fun backgroundServiceWanted(): Boolean = servicePrefs().getBoolean(SERVICE_ENABLED, false)
+
+  private fun startBackgroundService() {
+    val prefs = servicePrefs()
+    val intent = Intent(this, SyncService::class.java)
+      .putExtra(SyncService.EXTRA_TITLE, prefs.getString(SERVICE_TITLE, null))
+      .putExtra(SyncService.EXTRA_TEXT, prefs.getString(SERVICE_TEXT, null))
+    runCatching { ContextCompat.startForegroundService(this, intent) }
+  }
+
+  private fun requestNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+      PackageManager.PERMISSION_GRANTED
+    ) return
+    val prefs = servicePrefs()
+    if (prefs.getBoolean(SERVICE_ASKED, false)) return
+    prefs.edit().putBoolean(SERVICE_ASKED, true).apply()
+    ActivityCompat.requestPermissions(
+      this,
+      arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+      REQUEST_NOTIFICATIONS
+    )
+  }
+
+  private fun setBackgroundService(enabled: Boolean, title: String, text: String) {
+    runOnUiThread {
+      val prefs = servicePrefs()
+      val changed = prefs.getBoolean(SERVICE_ENABLED, false) != enabled ||
+        prefs.getString(SERVICE_TITLE, null) != title ||
+        prefs.getString(SERVICE_TEXT, null) != text
+      prefs.edit()
+        .putBoolean(SERVICE_ENABLED, enabled)
+        .putString(SERVICE_TITLE, title)
+        .putString(SERVICE_TEXT, text)
+        .apply()
+      if (enabled) {
+        requestNotificationPermission()
+        if (changed || !SyncService.running) startBackgroundService()
+      } else {
+        runCatching { stopService(Intent(this, SyncService::class.java)) }
+      }
+    }
+  }
+
+  private fun restartInput() {
+    runOnUiThread {
+      val view = webView ?: return@runOnUiThread
+      val manager = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        ?: return@runOnUiThread
+      runCatching { manager.restartInput(view) }
+    }
+  }
+
   private fun openAppSettings() {
     runOnUiThread {
       val intent = Intent(
@@ -509,6 +568,13 @@ class MainActivity : TauriActivity() {
     fun startFileDrag(path: String) = this@MainActivity.startFileDrag(path)
 
     @JavascriptInterface
+    fun restartInput() = this@MainActivity.restartInput()
+
+    @JavascriptInterface
+    fun setBackgroundService(enabled: Boolean, title: String, text: String) =
+      this@MainActivity.setBackgroundService(enabled, title, text)
+
+    @JavascriptInterface
     fun haptic() {
       runOnUiThread { webView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
@@ -516,6 +582,12 @@ class MainActivity : TauriActivity() {
 
   companion object {
     private const val REQUEST_STORAGE = 4201
+    private const val REQUEST_NOTIFICATIONS = 4202
+    private const val SERVICE_PREFS = "onetype-service"
+    private const val SERVICE_ENABLED = "enabled"
+    private const val SERVICE_TITLE = "title"
+    private const val SERVICE_TEXT = "text"
+    private const val SERVICE_ASKED = "notificationsAsked"
     private const val MAX_OPEN_BYTES = 10 * 1024 * 1024
     private const val MAX_OPEN_FILES = 20
     private const val MAX_INCOMING_FILES = 100

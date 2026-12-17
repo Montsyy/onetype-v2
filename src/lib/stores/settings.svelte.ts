@@ -33,6 +33,7 @@ export interface SettingsData {
   spellLanguages: SpellLanguages;
   spellWords: string[];
   autoSyncMinutes: AutoSyncInterval;
+  backgroundSync: boolean;
   sidebarCollapsed: boolean;
   tagsCollapsed: boolean;
 }
@@ -71,6 +72,7 @@ const DEFAULTS: SettingsData = {
   spellLanguages: "both",
   spellWords: [],
   autoSyncMinutes: 0,
+  backgroundSync: true,
   sidebarCollapsed: false,
   tagsCollapsed: false,
 };
@@ -105,6 +107,7 @@ class Settings {
   spellLanguages = $state<SpellLanguages>(DEFAULTS.spellLanguages);
   spellWords = $state<string[]>([]);
   autoSyncMinutes = $state<AutoSyncInterval>(DEFAULTS.autoSyncMinutes);
+  backgroundSync = $state(DEFAULTS.backgroundSync);
   sidebarCollapsed = $state(DEFAULTS.sidebarCollapsed);
   tagsCollapsed = $state(DEFAULTS.tagsCollapsed);
 
@@ -145,6 +148,7 @@ class Settings {
     this.autoSyncMinutes = AUTO_SYNC_INTERVALS.includes(interval as AutoSyncInterval)
       ? (interval as AutoSyncInterval)
       : DEFAULTS.autoSyncMinutes;
+    this.backgroundSync = raw.backgroundSync !== false;
     this.sidebarCollapsed = raw.sidebarCollapsed === true;
     this.tagsCollapsed = raw.tagsCollapsed === true;
     const size = Number(raw.fontSize);

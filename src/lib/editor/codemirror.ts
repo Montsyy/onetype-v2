@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { getSearchQuery, highlightSelectionMatches, search, searchKeymap, setSearchQuery } from "@codemirror/search";
-import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
 import {
   Decoration,
   drawSelection,
@@ -23,6 +23,7 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { untrack } from "svelte";
 import type { NoteKind } from "../api/notes";
+import { restartAndroidInput } from "../platform";
 import { settings } from "../stores/settings.svelte";
 import { formatKeymap } from "./commands";
 import { createSearchPanel, openReplacePanel } from "./search.svelte";
@@ -379,6 +380,29 @@ export class NoteEditor {
     if (previous.search) this.view.dispatch({ effects: setSearchQuery.of(previous) });
     this.view.scrollDOM.scrollTop = 0;
     this.#callbacks.onCursor?.(1, 1);
+  }
+
+  replace(doc: string, keepHistory: boolean): void {
+    const view = this.view;
+    const current = view.state.doc.toString();
+    if (current === doc) return;
+    const limit = Math.min(current.length, doc.length);
+    let start = 0;
+    while (start < limit && current.charCodeAt(start) === doc.charCodeAt(start)) start++;
+    let end = 0;
+    while (
+      end < limit - start &&
+      current.charCodeAt(current.length - 1 - end) === doc.charCodeAt(doc.length - 1 - end)
+    ) {
+      end++;
+    }
+    const focused = view.hasFocus;
+    view.dispatch({
+      changes: { from: start, to: current.length - end, insert: doc.slice(start, doc.length - end) },
+      annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(keepHistory)],
+      scrollIntoView: false,
+    });
+    if (focused) restartAndroidInput(view.contentDOM);
   }
 
   setPhrases(phrases: EditorPhrases): void {

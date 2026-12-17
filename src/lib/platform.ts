@@ -14,6 +14,8 @@ export interface AndroidBridge {
   pickNotes?(): void;
   takeIncomingFiles?(): string;
   startFileDrag?(path: string): void;
+  restartInput?(): void;
+  setBackgroundService?(enabled: boolean, title: string, text: string): void;
 }
 
 export interface AndroidOpenRequest {
@@ -68,5 +70,31 @@ export function takeAndroidOpenRequests(): AndroidOpenRequest[] {
     return Array.isArray(parsed) ? (parsed as AndroidOpenRequest[]) : [];
   } catch {
     return [];
+  }
+}
+
+export function restartAndroidInput(target: HTMLElement): void {
+  if (!isAndroid) return;
+  const bridge = androidBridge();
+  requestAnimationFrame(() => {
+    if (!target.isConnected || document.activeElement !== target) return;
+    if (bridge?.restartInput) {
+      try {
+        bridge.restartInput();
+        return;
+      } catch {
+        return;
+      }
+    }
+    target.blur();
+    target.focus({ preventScroll: true });
+  });
+}
+
+export function setAndroidBackgroundService(enabled: boolean, title: string, text: string): void {
+  try {
+    androidBridge()?.setBackgroundService?.(enabled, title, text);
+  } catch {
+    return;
   }
 }

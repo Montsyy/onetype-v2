@@ -49,6 +49,7 @@
   let line = $state(1);
   let column = $state(1);
   let loadedVersion = untrack(() => workspace.docVersion);
+  let loadedPath = untrack(() => workspace.active?.path ?? null);
 
   const kind = $derived(workspace.active?.kind ?? "txt");
   const tools = $derived(kind === "md" ? [...markdownTools, ...commonTools] : commonTools);
@@ -115,6 +116,14 @@
     if (!editor || version === loadedVersion) return;
     loadedVersion = version;
     const current = editor;
+    const path = untrack(() => workspace.active?.path ?? null);
+    const reload = untrack(() => workspace.docReload);
+    const samePath = path !== null && path === loadedPath;
+    loadedPath = path;
+    if (reload && samePath) {
+      untrack(() => current.replace(workspace.content, reload === "restore"));
+      return;
+    }
     untrack(() => current.load(workspace.content, kind));
     animateIn(host, [
       { opacity: 0, transform: "translateY(6px)" },

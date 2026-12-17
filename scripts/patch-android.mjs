@@ -18,6 +18,11 @@ const permissions = [
   ["android.permission.ACCESS_NETWORK_STATE"],
   ["android.permission.ACCESS_WIFI_STATE"],
   ["android.permission.CHANGE_WIFI_MULTICAST_STATE"],
+  ["android.permission.CHANGE_WIFI_STATE"],
+  ["android.permission.WAKE_LOCK"],
+  ["android.permission.FOREGROUND_SERVICE"],
+  ["android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"],
+  ["android.permission.POST_NOTIFICATIONS"],
   ["android.permission.CAMERA"],
   ["android.permission.VIBRATE"],
   ["android.permission.READ_EXTERNAL_STORAGE", 'android:maxSdkVersion="32"'],
@@ -118,8 +123,6 @@ if (openBlock.test(manifest)) {
 }
 changes.push("open-with intent filters");
 
-writeFileSync(manifestPath, manifest);
-
 function findFile(dir, name) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
@@ -143,9 +146,38 @@ if (!pkg) {
   console.error("[patch-android] Nama package MainActivity tidak terbaca.");
   process.exit(1);
 }
-const template = readFileSync(join(tauriDir, "android", "MainActivity.kt"), "utf8");
-writeFileSync(activityPath, template.replace("__PACKAGE__", pkg));
-changes.push(`MainActivity (${pkg})`);
+
+const serviceStart = "<!-- onetype-sync-service:start -->";
+const serviceEnd = "<!-- onetype-sync-service:end -->";
+const serviceIndent = "        ";
+const serviceEntry = [
+  `${serviceIndent}${serviceStart}`,
+  `${serviceIndent}<service`,
+  `${serviceIndent}    android:name="${pkg.replace(/`/g, "")}.SyncService"`,
+  `${serviceIndent}    android:exported="false"`,
+  `${serviceIndent}    android:stopWithTask="true"`,
+  `${serviceIndent}    android:foregroundServiceType="connectedDevice" />`,
+  `${serviceIndent}${serviceEnd}`,
+].join("\n");
+const serviceBlock = new RegExp(`[ \\t]*${serviceStart}[\\s\\S]*?${serviceEnd}`);
+if (serviceBlock.test(manifest)) {
+  manifest = manifest.replace(serviceBlock, () => serviceEntry);
+} else if (/\n[ \t]*<\/application>/.test(manifest)) {
+  manifest = manifest.replace(/(\n[ \t]*<\/application>)/, (tail) => `\n${serviceEntry}${tail}`);
+} else {
+  console.error("[patch-android] Elemen application tidak ditemukan di AndroidManifest.xml.");
+  process.exit(1);
+}
+changes.push("sync service");
+
+writeFileSync(manifestPath, manifest);
+
+const activityDir = dirname(activityPath);
+for (const name of ["MainActivity.kt", "SyncService.kt"]) {
+  const template = readFileSync(join(tauriDir, "android", name), "utf8");
+  writeFileSync(join(activityDir, name), template.replace("__PACKAGE__", pkg));
+}
+changes.push(`MainActivity + SyncService (${pkg})`);
 
 const proguardPath = join(androidDir, "app", "proguard-rules.pro");
 const keepRule = "-keepclassmembers class * {\n    @android.webkit.JavascriptInterface <methods>;\n}\n-keepattributes JavascriptInterface\n";
