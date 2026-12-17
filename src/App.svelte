@@ -46,6 +46,7 @@
   import MoveReviewDialog from "./lib/components/MoveReviewDialog.svelte";
   import TrashDialog from "./lib/components/TrashDialog.svelte";
   import DevicesDialog from "./lib/components/DevicesDialog.svelte";
+  import AccessBanner from "./lib/components/AccessBanner.svelte";
   import { peers } from "./lib/stores/peers.svelte";
   import HistoryDialog from "./lib/components/HistoryDialog.svelte";
   import type { LibraryLink } from "./lib/components/SettingsMenu.svelte";
@@ -571,6 +572,8 @@
         </button>
       {/if}
     </header>
+
+    <AccessBanner />
 
     <div class="relative flex min-h-0 flex-1 overflow-hidden">
       {#if sidebarOpen && !wide}

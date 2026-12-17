@@ -557,7 +557,7 @@ Codes are valid for only 10 minutes and for one receiver. Press **Create new cod
 Allow camera access when asked. If you denied it before, press **Open app permission settings** in the error message, turn on the **Camera** permission, then try again. You can always type the 6-digit code manually instead.
 
 **Notes don't show up or can't be saved on Android.**
-Make sure the **All files access** permission for OneType is turned on in Android settings, then press the **Reload** button in the file list.
+OneType needs the **All files access** permission. Without it, Android hides your notes, so folders show up but look empty. This often happens after OneType was uninstalled and installed again. A yellow notice then appears at the top of the app: press **Grant permission**, turn on **Allow access to manage all files**, and go back to OneType; the file list reloads on its own. You can also find the permission in Android settings under **Special app access > All files access**. Your notes are not deleted.
 
 **Is sending notes secure?**
 Codes are short-lived, work for one receiver only, and the transfer stops automatically after several wrong code attempts. Data is sent unencrypted over the local network, so use this feature on networks you trust, such as your home Wi-Fi or your own hotspot.

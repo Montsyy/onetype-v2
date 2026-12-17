@@ -236,6 +236,9 @@ export const id = {
     "Agar OneType bisa membaca dan menulis di folder mana pun. Aktifkan izinnya, lalu kembali ke aplikasi.",
   "setup.permissionAgain": "Buka pengaturan lagi",
   "setup.permissionGrant": "Berikan izin",
+  "access.title": 'OneType tidak punya izin "Akses semua file"',
+  "access.body":
+    "Tanpa izin ini, Android menyembunyikan catatan di folder penyimpanan sehingga daftar file terlihat kosong. Catatan Anda tetap aman. Aktifkan izinnya, lalu kembali ke OneType.",
   "setup.pick": "Pilih folder...",
   "setup.pickHint": "Folder mana pun di perangkat ini",
   "setup.pickTitle": "Pilih folder penyimpanan",

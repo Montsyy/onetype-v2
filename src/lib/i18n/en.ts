@@ -237,6 +237,9 @@ export const en: Messages = {
   "setup.permissionBody": "So OneType can read and write in any folder. Turn the permission on, then come back to the app.",
   "setup.permissionAgain": "Open settings again",
   "setup.permissionGrant": "Grant permission",
+  "access.title": 'OneType doesn\'t have "All files access"',
+  "access.body":
+    "Without this permission, Android hides the notes in your storage folder, so the file list looks empty. Your notes are safe. Turn the permission on, then come back to OneType.",
   "setup.pick": "Choose folder...",
   "setup.pickHint": "Any folder on this device",
   "setup.pickTitle": "Choose a storage folder",
