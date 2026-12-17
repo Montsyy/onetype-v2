@@ -203,6 +203,26 @@ Lalu tambahkan di **Settings → Secrets and variables → Actions**:
 | `ANDROID_KEY_ALIAS` | `onetype` |
 | `ANDROID_KEY_PASSWORD` | password key (boleh sama) |
 
+### Memindahkan keystore CI ke Secrets
+
+Rilis 2.0.1 sampai 2.2.0 ditandatangani dengan keystore CI yang tersimpan di cache branch `claude/admiring-mccarthy-57mf8h` (sertifikat `98d90aa7…`). Agar build dari branch mana pun memakai kunci yang sama, pindahkan keystore itu ke Secrets sebelum cache-nya kedaluwarsa (7 hari tanpa dipakai). Workflow `.github/workflows/export-keystore.yml` mengekspornya dalam bentuk terenkripsi, karena artifact di repositori publik bisa diunduh siapa pun.
+
+1. Buat passphrase acak di komputer sendiri, misalnya `openssl rand -base64 48`, lalu simpan sebagai secret `KEYSTORE_EXPORT_PASSPHRASE`.
+2. Jalankan **Actions → Export Android keystore → Run workflow** dengan branch `claude/admiring-mccarthy-57mf8h`. Workflow memeriksa bahwa sertifikat keystore sama dengan `ANDROID_CERT_SHA256`, mengenkripsinya dengan AES-256 (PBKDF2, 600.000 iterasi), lalu mengunggah artifact `onetype-keystore-encrypted` yang otomatis dihapus setelah 1 hari.
+3. Unduh artifact itu, ekstrak zip-nya, lalu dekripsi dan ubah ke base64:
+
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+     -in onetype-release-keystore.jks.enc -out onetype.jks
+   keytool -list -v -keystore onetype.jks -storepass onetype-ci | grep SHA256
+   base64 -w0 onetype.jks > onetype.jks.b64
+   ```
+
+   `openssl` meminta passphrase dari langkah 1. Baris `SHA256` harus diawali `98:D9:0A:A7`.
+4. Tambahkan secret `ANDROID_KEYSTORE_BASE64` (isi `onetype.jks.b64`), `ANDROID_KEYSTORE_PASSWORD` = `onetype-ci`, `ANDROID_KEY_ALIAS` = `onetype`, dan `ANDROID_KEY_PASSWORD` = `onetype-ci`.
+5. Hapus artifact `onetype-keystore-encrypted` dari halaman run, hapus secret `KEYSTORE_EXPORT_PASSPHRASE`, dan simpan `onetype.jks` di tempat aman di luar repositori. Kehilangan file ini berarti pengguna harus uninstall sebelum bisa memasang versi berikutnya.
+6. Jalankan **Build OneType** di `main` dan pastikan langkah **Sign APK** tidak lagi memberi peringatan sertifikat.
+
 ## Rilis
 
 Workflow `.github/workflows/release.yml` (**Actions → Release OneType → Run workflow**) menerbitkan GitHub Release dari artifact sebuah run **Build OneType** yang sukses, lengkap dengan `SHA256SUMS.txt`.
