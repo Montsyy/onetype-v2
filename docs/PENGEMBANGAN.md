@@ -182,7 +182,9 @@ Workflow `.github/workflows/build.yml` berjalan saat push ke `main` atau manual 
 Android menolak APK tanpa tanda tangan. Workflow memakai urutan berikut:
 
 1. **Disarankan:** keystore milik sendiri dari GitHub Secrets.
-2. **Fallback:** keystore CI yang dibuat otomatis lalu disimpan di cache Actions. Cache bisa hilang bila tidak dipakai 7 hari; bila itu terjadi, uninstall versi lama sebelum memasang APK baru.
+2. **Fallback:** keystore CI yang dibuat otomatis lalu disimpan di cache Actions. Cache bisa hilang bila tidak dipakai 7 hari, dan cache Actions terpisah per branch, sehingga build dari branch lain bisa memakai keystore yang berbeda. APK dengan kunci berbeda tidak bisa menimpa versi yang terpasang ("konflik antar package"), jadi pengguna harus uninstall dulu.
+
+Sertifikat rilis yang sah dicatat di `ANDROID_CERT_SHA256` (repository variable dengan nama sama, atau nilai bawaan di kedua workflow). Langkah **Sign APK** menulis SHA-256 sertifikat ke `signer-sha256.txt` di artifact `OneType-android` dan memberi peringatan bila tidak cocok. Workflow rilis menolak menerbitkan APK yang sertifikatnya tidak cocok. Bila kunci rilis sengaja diganti, perbarui nilai ini.
 
 Membuat keystore sendiri (sekali saja, di perangkat mana pun yang punya JDK):
 

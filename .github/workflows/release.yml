@@ -30,6 +30,9 @@ concurrency:
   group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
+env:
+  ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 || '98d90aa7ff3ba105ce6f8cd5287df151826755db4da1e569d7231bf7e7490d0b' }}
+
 jobs:
   release:
     name: Publish release
@@ -93,6 +96,16 @@ jobs:
           if ! ls release/*.apk > /dev/null 2>&1 || ! ls release/*.exe > /dev/null 2>&1; then
             echo "::error::Artifact APK atau EXE tidak ditemukan pada run ${RUN_ID}"
             find artifacts -type f
+            exit 1
+          fi
+          cert_file=$(find artifacts -type f -name signer-sha256.txt | head -n 1)
+          if [ -z "$cert_file" ]; then
+            echo "::error::Run ${RUN_ID} tidak mencatat sertifikat APK. Build ulang commit ini dengan workflow terbaru"
+            exit 1
+          fi
+          cert=$(tr -d '[:space:]' < "$cert_file")
+          if [ "$cert" != "$ANDROID_CERT_SHA256" ]; then
+            echo "::error::APK ditandatangani dengan sertifikat ${cert}, bukan ${ANDROID_CERT_SHA256}. Pengguna tidak akan bisa memperbarui aplikasi. Set secret ANDROID_KEYSTORE_BASE64 dengan keystore rilis, lalu build ulang"
             exit 1
           fi
           (cd release && sha256sum * > SHA256SUMS.txt)

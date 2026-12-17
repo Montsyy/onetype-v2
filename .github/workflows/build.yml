@@ -15,6 +15,7 @@ concurrency:
 env:
   NODE_VERSION: "22"
   CARGO_TERM_COLOR: always
+  ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 || '98d90aa7ff3ba105ce6f8cd5287df151826755db4da1e569d7231bf7e7490d0b' }}
 
 jobs:
   windows:
@@ -233,7 +234,12 @@ jobs:
           "$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass "pass:${KS_PASS}" \
             --ks-key-alias "$KEY_ALIAS" --key-pass "pass:${KEY_PASS}" \
             --out "$OUT" "${RUNNER_TEMP}/aligned.apk"
-          "$BT/apksigner" verify --print-certs "$OUT"
+          "$BT/apksigner" verify --print-certs "$OUT" | tee "${RUNNER_TEMP}/certs.txt"
+          CERT=$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' "${RUNNER_TEMP}/certs.txt" | awk '{print $NF}' || true)
+          echo "$CERT" > dist-android/signer-sha256.txt
+          if [ "$CERT" != "$ANDROID_CERT_SHA256" ]; then
+            echo "::warning::APK ditandatangani dengan sertifikat ${CERT}, bukan ${ANDROID_CERT_SHA256}. APK ini tidak bisa menimpa versi yang sudah terpasang dan akan ditolak oleh workflow rilis."
+          fi
 
       - name: Save CI keystore
         if: steps.sign.outputs.keystore-generated == 'true'
@@ -246,6 +252,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: OneType-android
-          path: dist-android/*.apk
+          path: |
+            dist-android/*.apk
+            dist-android/signer-sha256.txt
           if-no-files-found: error
           retention-days: 30
