@@ -6,9 +6,14 @@ export type ThemePreference = "system" | "light" | "dark";
 export type EditorFont = "mono" | "sans";
 export type Language = "id" | "en";
 export type SpellLanguages = "id" | "en" | "both";
-export type AutoSyncInterval = 0 | 5 | 15 | 30 | 60;
+export const AUTO_SYNC_PRESETS = [0, 5, 15, 30, 60];
+export const AUTO_SYNC_MAX_MINUTES = 24 * 60;
 
-export const AUTO_SYNC_INTERVALS: AutoSyncInterval[] = [0, 5, 15, 30, 60];
+export function clampAutoSync(value: unknown): number {
+  const minutes = Math.round(Number(value));
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  return Math.min(AUTO_SYNC_MAX_MINUTES, minutes);
+}
 
 export interface SettingsData {
   storageDir: string | null;
@@ -32,7 +37,7 @@ export interface SettingsData {
   spellCheck: boolean;
   spellLanguages: SpellLanguages;
   spellWords: string[];
-  autoSyncMinutes: AutoSyncInterval;
+  autoSyncMinutes: number;
   backgroundSync: boolean;
   sidebarCollapsed: boolean;
   tagsCollapsed: boolean;
@@ -106,7 +111,7 @@ class Settings {
   spellCheck = $state(DEFAULTS.spellCheck);
   spellLanguages = $state<SpellLanguages>(DEFAULTS.spellLanguages);
   spellWords = $state<string[]>([]);
-  autoSyncMinutes = $state<AutoSyncInterval>(DEFAULTS.autoSyncMinutes);
+  autoSyncMinutes = $state(DEFAULTS.autoSyncMinutes);
   backgroundSync = $state(DEFAULTS.backgroundSync);
   sidebarCollapsed = $state(DEFAULTS.sidebarCollapsed);
   tagsCollapsed = $state(DEFAULTS.tagsCollapsed);
@@ -144,10 +149,7 @@ class Settings {
     this.spellWords = Array.isArray(raw.spellWords)
       ? raw.spellWords.filter((item): item is string => typeof item === "string")
       : [];
-    const interval = Number(raw.autoSyncMinutes);
-    this.autoSyncMinutes = AUTO_SYNC_INTERVALS.includes(interval as AutoSyncInterval)
-      ? (interval as AutoSyncInterval)
-      : DEFAULTS.autoSyncMinutes;
+    this.autoSyncMinutes = clampAutoSync(raw.autoSyncMinutes);
     this.backgroundSync = raw.backgroundSync !== false;
     this.sidebarCollapsed = raw.sidebarCollapsed === true;
     this.tagsCollapsed = raw.tagsCollapsed === true;

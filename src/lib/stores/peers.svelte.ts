@@ -17,7 +17,7 @@ import { settings } from "./settings.svelte";
 import { toasts } from "./toast.svelte";
 import { workspace } from "./workspace.svelte";
 
-const AUTO_TICK = 30 * 1000;
+const AUTO_TICK = 15 * 1000;
 
 class PeersStore {
   info = $state<PeersInfo | null>(null);

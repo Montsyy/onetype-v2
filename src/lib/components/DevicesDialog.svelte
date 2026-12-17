@@ -22,7 +22,7 @@
   import { fade, sheet, slide } from "../motion";
   import { confirmation } from "../stores/confirm.svelte";
   import { peers } from "../stores/peers.svelte";
-  import { AUTO_SYNC_INTERVALS, settings, type AutoSyncInterval } from "../stores/settings.svelte";
+  import { AUTO_SYNC_MAX_MINUTES, AUTO_SYNC_PRESETS, clampAutoSync, settings } from "../stores/settings.svelte";
   import { toasts } from "../stores/toast.svelte";
   import { workspace } from "../stores/workspace.svelte";
   import ConflictReview from "./ConflictReview.svelte";
@@ -50,20 +50,100 @@
   const formattedCode = $derived(pairCode ? `${pairCode.code.slice(0, 3)} ${pairCode.code.slice(3)}` : "");
   const unresolved = $derived(preview ? preview.conflicts.filter((item) => !choices[item.id]).length : 0);
   const devices = $derived(peers.devices);
-  const intervals = $derived(
-    AUTO_SYNC_INTERVALS.map((value) => ({
+  type SyncUnit = "minutes" | "hours";
+
+  const intervals = $derived([
+    ...AUTO_SYNC_PRESETS.map((value) => ({
       value: String(value),
       label:
         value === 0 ? t("devices.autoSyncOff") : value === 60 ? t("devices.autoSyncHour") : t("devices.autoSyncMinutes", { count: value }),
     })),
-  );
+    { value: "custom", label: t("devices.autoSyncCustom") },
+  ]);
+  const units = $derived<{ value: SyncUnit; label: string }[]>([
+    { value: "minutes", label: t("devices.unitMinutes") },
+    { value: "hours", label: t("devices.unitHours") },
+  ]);
+
+  function unitFor(minutes: number): SyncUnit {
+    return minutes >= 60 && minutes % 60 === 0 ? "hours" : "minutes";
+  }
+
+  function unitMax(unit: SyncUnit): number {
+    return unit === "hours" ? AUTO_SYNC_MAX_MINUTES / 60 : AUTO_SYNC_MAX_MINUTES;
+  }
+
+  function parseAmount(raw: string, unit: SyncUnit): number | null {
+    const text = raw.trim();
+    if (!/^\d+$/.test(text)) return null;
+    const amount = Number(text);
+    return amount >= 1 && amount <= unitMax(unit) ? amount : null;
+  }
+
+  function toMinutes(amount: number, unit: SyncUnit): number {
+    return unit === "hours" ? amount * 60 : amount;
+  }
+
+  function formatInterval(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    const parts: string[] = [];
+    if (hours) parts.push(t("devices.durationHours", { count: hours }));
+    if (rest || !hours) parts.push(t("devices.durationMinutes", { count: rest }));
+    return parts.join(" ");
+  }
+
+  const startMinutes = settings.autoSyncMinutes;
+  const startUnit = unitFor(startMinutes);
+  let customOpen = $state(!AUTO_SYNC_PRESETS.includes(startMinutes));
+  let customUnit = $state<SyncUnit>(startUnit);
+  let customAmount = $state(String(startUnit === "hours" ? startMinutes / 60 : startMinutes));
+
+  const autoSyncValue = $derived(customOpen ? "custom" : String(settings.autoSyncMinutes));
+  const customInvalid = $derived(customOpen && parseAmount(customAmount, customUnit) === null);
 
   $effect(() => {
     peers.manual = view === "review" || (busy !== null && busy !== "host");
   });
 
+  function saveAutoSync(minutes: number) {
+    const next = clampAutoSync(minutes);
+    if (next !== settings.autoSyncMinutes) void settings.update("autoSyncMinutes", next, true);
+  }
+
   function setAutoSync(value: string) {
-    void settings.update("autoSyncMinutes", Number(value) as AutoSyncInterval, true);
+    if (value === "custom") {
+      const current = settings.autoSyncMinutes || 10;
+      customOpen = true;
+      customUnit = unitFor(current);
+      customAmount = String(customUnit === "hours" ? current / 60 : current);
+      saveAutoSync(current);
+      return;
+    }
+    customOpen = false;
+    saveAutoSync(Number(value));
+  }
+
+  function typeCustom(raw: string) {
+    customAmount = raw;
+    const amount = parseAmount(raw, customUnit);
+    if (amount !== null) saveAutoSync(toMinutes(amount, customUnit));
+  }
+
+  function commitCustom() {
+    const rounded = Math.round(Number(customAmount.trim()));
+    const amount = Number.isFinite(rounded) && rounded >= 1 ? Math.min(unitMax(customUnit), rounded) : 1;
+    customAmount = String(amount);
+    saveAutoSync(toMinutes(amount, customUnit));
+  }
+
+  function setUnit(unit: SyncUnit) {
+    if (unit === customUnit) return;
+    const minutes = toMinutes(parseAmount(customAmount, customUnit) ?? 1, customUnit);
+    const amount = unit === "hours" ? Math.min(unitMax(unit), Math.max(1, Math.round(minutes / 60))) : minutes;
+    customUnit = unit;
+    customAmount = String(amount);
+    saveAutoSync(toMinutes(amount, unit));
   }
 
   $effect(() => {
@@ -329,10 +409,43 @@
             <p class="mb-2 text-[11px] text-zinc-500">{t("devices.autoSyncHint")}</p>
             <Segmented
               options={intervals}
-              value={String(settings.autoSyncMinutes)}
+              value={autoSyncValue}
               onchange={setAutoSync}
               label={t("devices.autoSync")}
             />
+            {#if customOpen}
+              <div class="mt-2" data-testid="auto-sync-custom" transition:slide={{ duration: 160 }}>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs text-zinc-500">{t("devices.autoSyncEvery")}</span>
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    maxlength="4"
+                    class="w-20 rounded-md border bg-transparent px-2 py-1 text-center text-sm tabular-nums outline-none {customInvalid
+                      ? 'border-red-500 focus:border-red-500 dark:border-red-500'
+                      : 'border-zinc-300 focus:border-sky-600 dark:border-zinc-700'}"
+                    aria-label={t("devices.autoSyncAmount")}
+                    aria-invalid={customInvalid}
+                    data-testid="auto-sync-amount"
+                    value={customAmount}
+                    oninput={(event) => typeCustom(event.currentTarget.value)}
+                    onchange={commitCustom}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                  />
+                  <div class="min-w-36 flex-1">
+                    <Segmented size="sm" options={units} value={customUnit} onchange={setUnit} label={t("devices.autoSyncUnit")} />
+                  </div>
+                </div>
+                <p class="mt-1.5 text-[11px] {customInvalid ? 'text-red-600 dark:text-red-400' : 'text-zinc-500'}" data-testid="auto-sync-summary">
+                  {customInvalid
+                    ? t(customUnit === "hours" ? "devices.autoSyncRangeHours" : "devices.autoSyncRangeMinutes")
+                    : t("devices.autoSyncSummary", { interval: formatInterval(settings.autoSyncMinutes) })}
+                </p>
+              </div>
+            {/if}
             {#if isAndroid}
               <div class="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800" data-testid="background-sync">
                 <Toggle
